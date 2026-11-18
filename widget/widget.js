@@ -81,6 +81,15 @@
     return data.result;
   }
 
+  // Adds a scroll position to a stack unless it is next to the last one; keeps the stack short.
+  function addSpot(stack, y) {
+    const last = stack[stack.length - 1];
+    if (last != null && Math.abs(last - y) < 24) return false;
+    stack.push(y);
+    if (stack.length > 40) stack.shift();
+    return true;
+  }
+
   class ScrollWidget {
     /** @param {HTMLElement} scroller scrolling content element (absolutely positioned in its parent)
      *  @param {Array} parts [{id, el, heading, text}] in document order
@@ -92,6 +101,7 @@
       this.parts = parts;
       this.kind = kind;
       this.history = [];          // saved scroll positions, in memory only
+      this.forward = [];          // spots left by pressing Previous spot, for Next spot
       this.stopY = null;          // the spot the participant is currently "stopped" on, if any
       this.previews = new Map();
       this.inflight = new Set();
@@ -127,6 +137,11 @@
           title: 'Go back to the last spot you stopped on or jumped from (on this page)',
           onclick: () => this.goBack()
         }, [el('span', { class: 'isw-back-arrow', 'aria-hidden': 'true', text: '↩' }), 'Previous spot']),
+        this.nextBtn = el('button', {
+          class: 'isw-back isw-next', type: 'button', disabled: true,
+          title: 'Undo Previous spot: return to where you were before going back',
+          onclick: () => this.goNext()
+        }, ['Next spot', el('span', { class: 'isw-back-arrow', 'aria-hidden': 'true', text: '↪' })]),
         this.form = el('form', { class: 'isw-searchform', onsubmit: (e) => { e.preventDefault(); this.runSearch(); } }, [
           this.input = el('input', {
             class: 'isw-input', type: 'search', placeholder: example,
@@ -559,17 +574,28 @@
       this.flash(part.el);
     }
 
-    pushHistory(y) {
-      const last = this.history[this.history.length - 1];
-      if (last != null && Math.abs(last - y) < 24) return;
-      this.history.push(y);
-      if (this.history.length > 40) this.history.shift();
+    // Works like a browser: a new stop or jump clears Next, as a new page does in a browser.
+    pushHistory(y, keepForward) {
+      if (!keepForward) this.forward = [];
+      if (!addSpot(this.history, y)) { this.updateBack(false); return; }
       this.updateBack(true);
     }
 
     goBack() {
       const y = this.history.pop();
       if (y == null) return;
+      addSpot(this.forward, this.scroller.scrollTop);
+      this.travel(y);
+    }
+
+    goNext() {
+      const y = this.forward.pop();
+      if (y == null) return;
+      addSpot(this.history, this.scroller.scrollTop);
+      this.travel(y);
+    }
+
+    travel(y) {
       this.stopY = null;
       this.updateBack(false);
       this.scrollTo(y).then((to) => { this.stopY = to; this.armDwell(); });
@@ -580,6 +606,7 @@
       this.backBtn.title = this.history.length
         ? `Go back to the last spot you stopped on or jumped from (${this.history.length} saved)`
         : 'Go back to the last spot you stopped on or jumped from (none saved yet)';
+      this.nextBtn.disabled = this.forward.length === 0;
       if (saved) {
         this.backBtn.classList.remove('isw-saved');
         void this.backBtn.offsetWidth;            // restart the animation

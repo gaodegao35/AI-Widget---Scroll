@@ -16,7 +16,7 @@ Static pages plus one serverless function. No build step, no framework, no datab
 | Labeled markers | yes | once, when a page loads (`labels`) | an **outline** panel, opened by clicking the list icon at the top of the rail and closed with its ×; while it is open the rail is hidden |
 | Hover preview of a part | yes | each hover on a rail mark or outline item (`preview`) | dark card beside the pointer |
 | Search box, words or a whole question | yes | when the participant submits (`search`) | right side of the page's title bar |
-| Back ("Previous spot") | no | never | right side of the page's title bar |
+| Back ("Previous spot" and "Next spot") | no | never | right side of the page's title bar |
 
 The **rail** replaces the native scrollbar (which is hidden): a proportional map of the page with a
 draggable thumb. Each mark's **color** says what kind of content is there, read from the page and
@@ -37,7 +37,8 @@ text is the only participant input the preview sends.
 
 **Previous spot** saves a position when the participant stays on it for 5 seconds and then moves
 away, or jumps away from it with the outline, the rail or a search result. Arriving by a jump also
-counts as a stop. Tunable in `CONFIG` at the top of `widget/widget.js` (`dwellMs`, `leaveFraction`).
+counts as a stop. **Next spot** undoes Previous spot, like a browser's forward button; a new stop
+or jump clears it, as visiting a new page does in a browser. Tunable in `CONFIG` at the top of `widget/widget.js` (`dwellMs`, `leaveFraction`).
 
 No keyboard shortcut is bound anywhere in the app, so the browser's own find (Ctrl/Cmd+F) is never
 intercepted.
