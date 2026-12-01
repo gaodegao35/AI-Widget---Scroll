@@ -14,43 +14,46 @@ Static pages plus one serverless function. No build step, no framework, no datab
 | Feature | AI? | When it calls Claude | Where it is |
 |---|---|---|---|
 | Labeled markers | yes | once, when a page loads (`labels`) | an **outline** panel, opened by the **‹ arrow** at the top of the rail and closed with its **›**; while it is open the rail is hidden. A one-time hint points at the arrow when the labels are ready |
-| Hover preview of a part | yes | each hover on a rail mark or outline item (`preview`) | dark card beside the pointer; it stays open while the cursor moves onto it |
-| Search: **Exact** or **✦ Smart** | Smart only | Smart: when the participant presses Enter (`search`). Exact never calls the AI | right side of the page's title bar |
+| Hover preview of a part | yes | the first hover on a rail mark or outline item (`preview`); later hovers on the same part reuse it | dark card beside the pointer; it stays open while the cursor moves onto it |
+| Search box with two tabs: **Exact words** and **✦ Related** | Related only | when the participant opens the Related tab (`search`). Exact words never calls the AI | right side of the page's title bar |
 | **Back / Forward** | no | never | right side of the page's title bar |
 
 The **rail** replaces the native scrollbar (which is hidden): a proportional map of the page with a
 draggable thumb. Each mark's **color** says what kind of content is there, read from the page and
-never from the AI. The outline shows the same color as a small dot before each label, with a legend
-at its foot. Parts holding a search match get a dark ring on the rail and in the outline, and every
-match also gets a thin **pin** on the rail at its own height.
+never from the AI. The outline shows the same color as a small dot before each label, and its
+legend lists only the kinds that appear on that page. Parts holding a search match get a dark ring
+on the rail and in the outline.
 
-| Color | Content |
-|---|---|
-| soft blue | text |
-| magenta | a picture or chart |
-| green | code or data |
-| amber | a table |
+| Color | Content | On which page |
+|---|---|---|
+| soft blue | text | both |
+| magenta | a picture or chart | both |
+| green | code or data | the chat only |
+| amber | a table | both |
 
-The **preview** shows the label, one sentence (at most 20 words) on what the part says, and for a
-picture part the picture itself, shown at once while the sentence loads. If the part is in the
-current search results, it also shows why it matched — taken from the search, so no extra wait. The
-preview no longer receives the search text.
+The two pages deliberately differ: code belongs in an AI chat, not in a magazine article, so the
+article has text, pictures and tables only.
 
-**Search** has two modes, switched by the **Exact | ✦ Smart** control beside the box, with a **?**
-that explains both:
+The **preview** shows the label and one sentence (at most 20 words) on what the part says. It is
+generated on the first hover and kept in memory for the rest of the page, so hovering the same part
+again shows the same text at once (`CONFIG.cachePreviews`). If the part is in the current search
+results it says so, and on the Related tab it adds why it matched. The preview never receives the
+search text.
 
-- **Exact** runs in the browser as the participant types. Every occurrence of the word or phrase is
-  highlighted on the page (yellow; the current one orange) and pinned on the rail. If nothing
-  matches, it offers to rerun the query as a Smart search — Exact is meant for words and short
-  phrases.
-- **✦ Smart** asks the AI on Enter. Each result shows the part's label, an **Exact words** or
-  **Related** tag (whether the typed words themselves appear in that part), the matching sentence,
-  and a smaller "Why it matched" line. On the page the matching sentence is highlighted in purple;
-  when the match is a picture, code block or table, that block is ringed and its title (caption or
-  code-file name) is highlighted. Parts the AI does not consider a match are never listed.
-- In both modes **‹ ›** (or Enter / Shift+Enter in the box) hop between results in page order, and
-  every jump highlights where you land. **✕** or **Esc** clears the search, and emptying the box
-  clears the results and highlights straight away.
+**Search** is one box. As soon as the participant types, a dropdown opens with two tabs:
+
+- **Exact words** (the default) runs in the browser as they type, with no AI. It lists each part
+  that contains the word or phrase, with the first occurrence in context, and highlights every
+  occurrence on the page (yellow; the current one orange). It is meant for words and short phrases;
+  when a long sentence has no exact match it offers **Find related passages with AI**.
+- **✦ Related** asks the AI when the tab is opened. Each result shows the part's label, the
+  matching sentence, and a smaller "Why it matched" line. On the page the matching sentence is
+  highlighted in purple; when the match is a picture, code block or table, that block is ringed and
+  its title (caption or code-file name) is highlighted. Parts the AI does not consider a match are
+  never listed. Switching tabs swaps the highlights without asking the AI again.
+- **‹ ›** (or Enter / Shift+Enter in the box) hop between the results of the tab that is showing,
+  and every jump highlights where you land. **✕** or **Esc** clears the search, and emptying the
+  box clears the results and highlights straight away. Typing new text returns to Exact words.
 
 **Back** returns to where the participant was before their last jump — a click in the outline, on
 the rail, or on a search result (a run of ‹ › steps counts as one jump). **Forward** undoes Back. A

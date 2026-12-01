@@ -4,14 +4,16 @@
  *   1. Labeled outline + rail. A narrow RAIL replaces the native scrollbar: a proportional map of
  *      the page with a draggable thumb, colored by content kind. An arrow at the top of the rail
  *      opens the OUTLINE, which lists the AI labels. Labels are generated when the page loads.
- *   2. Hover preview of a part (generated on hover). The bubble can be hovered and read; it does not
- *      vanish while the cursor travels to it. Picture parts show the picture straight away.
- *   3. Search, in two modes:
- *        Exact — runs in the browser as you type, no AI. Every occurrence is highlighted on the page
- *                and pinned on the rail; ‹ › step through them.
- *        Smart — AI search on Enter. Finds paraphrases and related passages, highlights the matching
- *                sentence (or the title of a matching code block, table or picture), and lists why
- *                each part matched.
+ *   2. Hover preview of a part, generated on the first hover and then kept for this page, so a
+ *      second hover shows the same text at once. The bubble can be hovered and read; it does not
+ *      vanish while the cursor travels to it.
+ *   3. One search box whose dropdown has two tabs:
+ *        Exact words (default) — runs in the browser as you type, no AI. Every occurrence is
+ *                highlighted on the page; parts holding one are ringed on the rail.
+ *        ✦ Related — AI search, run when the tab is chosen. Finds paraphrases and related passages,
+ *                highlights the matching sentence (or the title of a matching code block, table or
+ *                picture), and says why each part matched.
+ *      ‹ › step through the results of the tab that is showing.
  *   4. Back / Forward (no AI): Back returns to where you were before your last jump (outline, rail,
  *      or search result); Forward undoes Back. Plain scrolling never records a spot.
  *
@@ -26,15 +28,15 @@
   'use strict';
 
   const CONFIG = {
-    // Set to true to reuse a preview within a page; it would not change what is sent to the AI.
-    cachePreviews: false,
+    // A preview is generated on the first hover of a part and reused for the rest of the page.
+    // In memory only, so a refresh or the next page starts fresh. Sends nothing extra to the AI.
+    cachePreviews: true,
     hoverDelayMs: 320,     // only a deliberate hover asks for a preview
     hideGraceMs: 300,      // time to move the cursor from a marker onto its preview
     maxResults: 6,
-    exactDelayMs: 120,     // Exact search waits this long after the last keystroke
+    exactDelayMs: 120,     // search waits this long after the last keystroke
     outlineWidth: 300,     // px; the page narrows by this much while the outline is open
-    railWidth: 40,         // keep in step with .scrollwrap .page-scroll { right } in study.css
-    defaultMode: 'smart'
+    railWidth: 40          // keep in step with .scrollwrap .page-scroll { right } in study.css
   };
 
   // Content kind is read from the page itself, never from the AI, so its color cannot be wrong.
@@ -167,10 +169,11 @@
       this.previews = new Map();
       this.inflight = new Set();
       this.hits = new Set();      // ids of parts that hold a search match
-      this.matches = [];          // [{part, marks, blockEl, why, quote, tag}] for the active search
+      this.matches = [];          // [{part, marks, blockEl?, why?, quote?, snip?}] for the tab showing
       this.cur = -1;              // index of the current match
       this.query = '';            // the search the results belong to
-      this.mode = CONFIG.defaultMode;
+      this.tab = 'exact';         // 'exact' or 'related'
+      this.related = null;        // {query, list} from the AI, kept until the text changes
       this.searchSeq = 0;
       this.expanded = false;
       this.parts.forEach(p => { p.type = typeOf(p); });
@@ -185,7 +188,6 @@
       this.preview.addEventListener('mouseleave', () => { this.overPreview = false; this.unhover(); });
       document.body.append(this.preview);
       this.bindPage();
-      this.setMode(this.mode, { quiet: true });
       this.render();
       this.loadLabels();
     }
@@ -216,57 +218,41 @@
           ])
         ]),
 
+        // One search box. Its dropdown has two tabs: Exact words (default, no AI) and ✦ Related (AI).
         el('div', { class: 'isw-search' }, [
           this.form = el('form', { class: 'isw-searchform', onsubmit: (e) => { e.preventDefault(); this.onEnter(false); } }, [
-            el('div', { class: 'isw-mode', role: 'group', 'aria-label': 'Search mode' }, [
-              this.exactBtn = el('button', { class: 'isw-modebtn', type: 'button', onclick: () => this.setMode('exact') }, 'Exact'),
-              this.smartBtn = el('button', { class: 'isw-modebtn isw-modebtn-smart', type: 'button', onclick: () => this.setMode('smart') }, [icon('sparkle'), 'Smart'])
-            ]),
             this.field = el('div', { class: 'isw-field' }, [
-              this.fieldIcon = el('span', { class: 'isw-field-icon' }),
+              el('span', { class: 'isw-field-icon', html: ICON.search }),
               this.input = el('input', {
                 class: 'isw-input', type: 'text', autocomplete: 'off', spellcheck: 'false',
+                placeholder: 'Search a word, or an idea…',
+                'aria-label': 'Search this page. Exact matches show first; choose Related to let AI find passages with the same meaning.',
                 onkeydown: (e) => this.onKey(e),
                 oninput: () => this.onInput(),
-                onfocus: () => { if (this.matches.length || this.resultsPanel.childNodes.length) this.showPanel(true); }
+                onfocus: () => { if (this.query) this.showPanel(true); },
+                onclick: () => { if (this.query) this.showPanel(true); }
               }),
-              this.counter = el('button', { class: 'isw-count', type: 'button', hidden: true, onclick: () => this.showPanel(this.resultsPanel.hidden) }),
-              this.prevBtn = el('button', { class: 'isw-step', type: 'button', hidden: true, title: 'Previous result', 'aria-label': 'Previous result', html: ICON.chevL, onclick: () => this.step(-1) }),
-              this.nextResBtn = el('button', { class: 'isw-step', type: 'button', hidden: true, title: 'Next result', 'aria-label': 'Next result', html: ICON.chevR, onclick: () => this.step(1) }),
+              this.counter = el('button', { class: 'isw-count', type: 'button', hidden: true, title: 'Show the results', onclick: () => this.showPanel(this.resultsPanel.hidden) }),
+              this.prevBtn = el('button', { class: 'isw-step', type: 'button', hidden: true, title: 'Previous result', 'aria-label': 'Previous result', html: ICON.chevL, onclick: () => { this.showPanel(false); this.step(-1); } }),
+              this.nextResBtn = el('button', { class: 'isw-step', type: 'button', hidden: true, title: 'Next result', 'aria-label': 'Next result', html: ICON.chevR, onclick: () => { this.showPanel(false); this.step(1); } }),
               this.clearBtn = el('button', { class: 'isw-clearx', type: 'button', hidden: true, title: 'Clear search', 'aria-label': 'Clear search', html: ICON.close, onclick: () => { this.clearSearch(); this.input.focus(); } })
             ]),
-            this.searchBtn = el('button', { class: 'isw-go', type: 'submit' }, 'Search'),
             helpTip('How does search work?', [
-              [el('b', { text: 'Exact' }), ' finds the exact word or short phrase you type, as you type. Every match is highlighted on the page and on the scrollbar.'],
-              [el('b', { text: '✦ Smart' }), ' is AI search. Describe what you remember in your own words — a paraphrase, a related idea, or a whole question — and press Enter. It finds passages that mean the same thing, even with different words, and tells you why each one matched.'],
-              ['Use ‹ › to hop between results. Esc or ✕ clears the search.']
+              ['Type a word or phrase. ', el('b', { text: 'Exact words' }), ' shows every place it appears, highlighted on the page and marked on the scrollbar.'],
+              ['Switch to ', el('b', { text: '✦ Related' }), ' to let AI find passages that mean the same thing, even in different words — a paraphrase, a related idea, or a whole question — and see why each one matched.'],
+              ['Use ‹ › or Enter to hop between results. Esc or ✕ clears the search.']
             ])
           ]),
-          this.resultsPanel = el('div', { class: 'isw-results-panel', hidden: true })
+          this.resultsPanel = el('div', { class: 'isw-results-panel', hidden: true }, [
+            el('div', { class: 'isw-tabs', role: 'tablist', 'aria-label': 'Search results' }, [
+              this.exactTab = el('button', { class: 'isw-tab', type: 'button', role: 'tab', onclick: () => this.setTab('exact') }),
+              this.relatedTab = el('button', { class: 'isw-tab isw-tab-related', type: 'button', role: 'tab', onclick: () => this.setTab('related') })
+            ]),
+            this.panelBody = el('div', { class: 'isw-panel-body', role: 'tabpanel' })
+          ])
         ])
       ]);
       host.append(this.tools);
-    }
-
-    setMode(mode, opts = {}) {
-      this.mode = mode;
-      const smart = mode === 'smart';
-      this.exactBtn.setAttribute('aria-pressed', String(!smart));
-      this.smartBtn.setAttribute('aria-pressed', String(smart));
-      this.field.classList.toggle('isw-field-smart', smart);
-      this.fieldIcon.innerHTML = smart ? ICON.sparkle : ICON.search;
-      this.searchBtn.hidden = !smart;
-      this.input.placeholder = smart ? 'Describe it in your own words…' : 'Type a word or short phrase…';
-      this.input.setAttribute('aria-label', smart
-        ? 'Smart search: describe what you are looking for in your own words, then press Enter'
-        : 'Exact search: type a word or short phrase');
-      if (opts.quiet) return;
-      const q = this.input.value.trim();
-      this.resetResults();
-      if (!q) return;
-      if (smart) { if (opts.run) this.runSmart(); else this.showPending(); }
-      else this.runExact();
-      this.input.focus();
     }
 
     onKey(e) {
@@ -274,27 +260,36 @@
       else if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); this.onEnter(true); }
     }
 
+    // Enter: on Exact, hop to the next match; on Related, ask the AI if it hasn't answered yet.
     onEnter(back) {
       const q = this.input.value.trim();
       if (!q) { this.clearSearch(); return; }
-      if (this.mode === 'smart' && q !== this.query) { this.runSmart(); return; }
-      if (this.mode === 'exact' && q !== this.query) { clearTimeout(this.exactTimer); this.runExact(); }
-      this.step(back ? -1 : 1);
+      if (q !== this.query) { clearTimeout(this.typeTimer); this.newQuery(q); }
+      if (this.tab === 'related' && !this.relatedFor(q)) { if (!this.relatedLoading) this.runRelated(); return; }
+      if (this.matches.length) { this.showPanel(false); this.step(back ? -1 : 1); }
     }
 
     onInput() {
-      const q = this.input.value.trim();
       this.clearBtn.hidden = !this.input.value;
+      clearTimeout(this.typeTimer);
+      const q = this.input.value.trim();
       if (!q) { this.resetResults(); return; }        // an empty box means no search
-      if (this.mode === 'exact') {
-        clearTimeout(this.exactTimer);
-        this.exactTimer = setTimeout(() => this.runExact(), CONFIG.exactDelayMs);
-      } else if (q !== this.query) {
-        this.showPending();
-      } else {
-        this.updateCounter();
-      }
+      this.typeTimer = setTimeout(() => this.newQuery(q), CONFIG.exactDelayMs);
     }
+
+    // New text in the box: show the Exact tab, which needs no AI.
+    newQuery(q) {
+      if (q === this.query) return;
+      this.searchSeq++;                                 // a Related answer for older text is dropped
+      this.relatedLoading = false;
+      this.query = q;
+      this.tab = 'exact';
+      this.searchJumped = false;
+      this.applyTab();
+      this.showPanel(true);
+    }
+
+    relatedFor(q) { return !!(this.related && this.related.query === q); }
 
     /* ---------- the rail: a proportional scrollbar ---------- */
     buildRail() {
@@ -308,7 +303,6 @@
         }),
         this.track = el('div', { class: 'isw-track' }, [
           this.segs = el('div', { class: 'isw-segs', role: 'navigation', 'aria-label': 'Page map' }),
-          this.pins = el('div', { class: 'isw-pins', 'aria-hidden': 'true' }),
           this.thumb = el('div', { class: 'isw-thumb', 'aria-hidden': 'true' })
         ])
       ]);
@@ -354,7 +348,7 @@
           ])
         ]),
         this.list = el('ol', { class: 'isw-list' }),
-        el('div', { class: 'isw-legend', 'aria-hidden': 'true' }, Object.values(KINDS).map(k =>
+        el('div', { class: 'isw-legend', 'aria-hidden': 'true' }, Object.keys(KINDS).filter(k => this.parts.some(p => p.type === k)).map(k => KINDS[k]).map(k =>
           el('span', { class: 'isw-legend-item' }, [el('span', { class: 'isw-dot', style: `background:${k.color}` }), k.label])))
       ]);
       this.outline.style.width = CONFIG.outlineWidth + 'px';
@@ -419,11 +413,11 @@
     searchFor(text) {
       this.input.value = text;
       this.clearBtn.hidden = false;
-      if (this.mode === 'smart') this.runSmart(); else this.runExact();
+      this.newQuery(text);
     }
 
     destroy() {
-      clearTimeout(this.hoverTimer); clearTimeout(this.hideTimer); clearTimeout(this.exactTimer);
+      clearTimeout(this.hoverTimer); clearTimeout(this.hideTimer); clearTimeout(this.typeTimer);
       clearInterval(this.anim);
       this.hideHint();
       this.clearMarks();
@@ -496,22 +490,7 @@
         seg.style.top = clamp(top, 0, Math.max(0, h - MIN)) + 'px';
         seg.style.height = Math.min(height, Math.max(MIN, h - top)) + 'px';
       });
-      this.placePins();
       this.updateThumb();
-    }
-
-    // A thin pin on the rail for every search match, at the match's own height on the page.
-    placePins() {
-      this.pins.textContent = '';
-      if (!this.matches.length) return;
-      const total = Math.max(1, this.scroller.scrollHeight);
-      const h = this.segs.clientHeight;
-      this.matches.forEach((m, i) => {
-        const target = m.marks[0] || m.blockEl || m.part.el;
-        const y = clamp((this.offsetOf(target) / total) * h, 0, h - 3);
-        const pin = el('span', { class: 'isw-pin' + (m.smart ? ' isw-pin-smart' : '') + (i === this.cur ? ' isw-pin-cur' : ''), style: `top:${y}px` });
-        this.pins.append(pin);
-      });
     }
 
     updateThumb() {
@@ -639,10 +618,6 @@
           el('span', { class: 'isw-pv-kind' }, [el('span', { class: 'isw-dot', style: `background:${kind.color}` }), kind.label])
         ])
       ];
-      // A picture part shows the picture itself, straight away, while the summary loads.
-      const art = part.type === 'image' && part.el.querySelector('.msg-figure-art svg');
-      if (art) body.push(el('div', { class: 'isw-pv-thumb' }, [art.cloneNode(true)]));
-
       if (data.loading) {
         body.push(el('div', { class: 'isw-pv-loading' }, [el('span', { class: 'isw-spin', 'aria-hidden': 'true' }), 'AI is summarizing this part… about 3–5 seconds']));
       } else if (data.error) {
@@ -650,13 +625,12 @@
       } else if (data.here) {
         body.push(el('p', { class: 'isw-pv-text', text: data.here }));
       }
-      // Only a part that is in the search results says it matches, with the reason from the search.
+      // Only a part in the current results says it matches; Related adds the reason from the search.
       const m = this.matches.find(x => x.part === part);
       if (m && this.query) {
-        body.push(el('p', { class: 'isw-pv-match' }, [
-          el('span', { class: 'isw-pv-match-q', text: `Matches “${this.query}”` }),
-          m.why ? ' — ' + m.why : ''
-        ]));
+        body.push(el('p', { class: 'isw-pv-match' }, this.tab === 'exact'
+          ? [el('span', { class: 'isw-pv-match-q', text: `Contains “${this.query}”` })]
+          : [el('span', { class: 'isw-pv-match-q', text: `Related to “${this.query}”` }), m.why ? ' — ' + m.why : '']));
       }
 
       this.preview.textContent = '';
@@ -682,19 +656,20 @@
     // Drops the results and highlights but leaves the typed text alone.
     resetResults() {
       this.searchSeq++;
-      clearTimeout(this.exactTimer);
+      clearTimeout(this.typeTimer);
       this.clearMarks();
       this.matches = [];
       this.cur = -1;
       this.query = '';
+      this.tab = 'exact';
+      this.related = null;
+      this.relatedLoading = false;
+      this.relatedError = false;
       this.searchJumped = false;
       this.hits = new Set();
       this.markHits();
-      this.placePins();
-      this.resultsPanel.textContent = '';
+      this.panelBody.textContent = '';
       this.resultsPanel.hidden = true;
-      this.searchBtn.disabled = false;
-      this.setStatus('');
       this.updateCounter();
     }
 
@@ -704,16 +679,33 @@
       this.resetResults();
     }
 
-    // Exact: every occurrence of the typed word or phrase, found in the browser. No AI.
-    runExact() {
-      const q = this.input.value.trim();
-      this.resetResults();
-      if (q.length < 2) return;
-      this.query = q;
+    setTab(tab) {
+      if (!this.query) return;
+      this.tab = tab;
+      this.applyTab();
+      if (tab === 'related' && !this.relatedFor(this.query) && !this.relatedLoading) this.runRelated();
+      this.input.focus({ preventScroll: true });
+    }
+
+    // Highlights and lists the results of the tab that is showing.
+    applyTab() {
+      this.clearMarks();
+      this.cur = -1;
+      if (this.tab === 'exact') this.matches = this.findExact(this.query);
+      else this.matches = this.relatedFor(this.query) ? this.related.list.map(r => this.placeRelated(r.part, r.raw)) : [];
+      this.hits = new Set(this.matches.map(m => m.part.id));
+      this.markHits();
+      this.renderPanel();
+      this.updateCounter();
+    }
+
+    // Exact words: every occurrence of the typed word or phrase, found in the browser. No AI.
+    findExact(q) {
+      this.exactN = 0;
+      if (q.length < 2) return [];
       const re = exactRegex(q);
-      const blocks = textBlocks(this.scroller);
       const found = [];
-      blocks.forEach(b => {
+      textBlocks(this.scroller).forEach(b => {
         const part = this.parts.find(p => p.el.contains(b.el));
         if (!part) return;
         const ranges = [];
@@ -722,90 +714,48 @@
           if (!m[0].length) { re.lastIndex++; continue; }
           ranges.push([m.index, m.index + m[0].length]);
         }
-        if (ranges.length) wrapRanges(b, ranges, 'isw-mark isw-mark-exact').forEach(marks => found.push({ part, marks }));
+        if (!ranges.length) return;
+        const snips = ranges.map(([a, z]) => ({ before: b.text.slice(Math.max(0, a - 45), a), hit: b.text.slice(a, z), after: b.text.slice(z, z + 60), cut: a > 45 }));
+        wrapRanges(b, ranges, 'isw-mark isw-mark-exact').forEach((marks, k) => found.push({ part, marks, snip: snips[k] }));
       });
-      // order by position on the page
       found.sort((a, b) => this.offsetOf(a.marks[0]) - this.offsetOf(b.marks[0]));
-      this.matches = found;
-      this.hits = new Set(found.map(f => f.part.id));
-      this.markHits();
-      this.placePins();
+      this.exactN = found.length;
+      return found;
+    }
+
+    // ✦ Related: AI search. The AI returns the matching parts, a verbatim quote, and why each matched.
+    async runRelated() {
+      const q = this.query;
+      const seq = ++this.searchSeq;
+      this.relatedLoading = true;
+      this.relatedError = false;
+      this.renderPanel();
       this.updateCounter();
-      if (!found.length) this.showNoExact(q);
-    }
-
-    showNoExact(q) {
-      this.resultsPanel.textContent = '';
-      const long = q.split(/\s+/).length > 4;
-      this.resultsPanel.append(
-        el('div', { class: 'isw-noresult' }, [
-          el('div', { text: `No exact match for “${q}”.` }),
-          el('div', { class: 'isw-noresult-sub', text: long
-            ? 'Exact search works best for a word or a short phrase. Smart search can find a whole sentence, or the same idea in other words.'
-            : 'Smart search can find the same idea in other words.' })
-        ]),
-        el('button', { class: 'isw-try-smart', type: 'button', onclick: () => this.setMode('smart', { run: true }) }, [icon('sparkle'), ` Try Smart search for “${q.length > 40 ? q.slice(0, 40) + '…' : q}”`])
-      );
-      this.showPanel(true);
-    }
-
-    showPending() {
-      this.counter.hidden = false;
-      this.counter.textContent = 'Press Enter to search';
-      this.counter.classList.add('isw-count-hint');
-      this.prevBtn.hidden = this.nextResBtn.hidden = true;
-    }
-
-    // Smart: AI search. The AI returns the matching parts, a verbatim quote, and why each matched.
-    async runSmart() {
-      const q = this.input.value.trim();
-      this.resetResults();
-      if (!q) return;
-      const seq = this.searchSeq;
-      this.searchBtn.disabled = true;
-      this.setStatus('');
-      this.resultsPanel.textContent = '';
-      this.resultsPanel.append(el('div', { class: 'isw-searching' }, [el('span', { class: 'isw-spin', 'aria-hidden': 'true' }), `Smart search is reading the page for “${q}”… about 4 seconds`]));
-      this.showPanel(true);
-      this.counter.hidden = false;
-      this.counter.classList.add('isw-count-hint');
-      this.counter.textContent = 'Searching…';
       try {
         const sections = this.parts.map(p => ({ id: p.id, text: (p.heading ? p.heading + '. ' : '') + p.text.slice(0, 1150) }));
         const out = await askClaude('search', { kind: this.kind, query: q, sections });
-        if (seq !== this.searchSeq) return;                // a newer search or a clear replaced this one
-        const list = (Array.isArray(out) ? out : []).slice(0, CONFIG.maxResults);
-        const seen = new Set();
-        const results = [];
-        list.forEach(r => {
+        if (seq !== this.searchSeq) return;            // newer text or a clear replaced this search
+        const list = [], seen = new Set();
+        (Array.isArray(out) ? out : []).slice(0, CONFIG.maxResults).forEach(r => {
           const part = this.parts.find(p => p.id === String(r.id));
           if (!part || seen.has(part.id)) return;
           seen.add(part.id);
-          results.push(this.placeSmart(part, r, q));
+          list.push({ part, raw: r });
         });
-        this.query = q;
-        this.matches = results.sort((a, b) => this.parts.indexOf(a.part) - this.parts.indexOf(b.part));
-        this.hits = new Set(results.map(r => r.part.id));
-        this.markHits();
-        this.placePins();
-        this.updateCounter();
-        this.renderSmartResults();
+        list.sort((a, b) => this.parts.indexOf(a.part) - this.parts.indexOf(b.part));
+        this.related = { query: q, list };
       } catch {
         if (seq !== this.searchSeq) return;
-        this.resultsPanel.textContent = '';
-        this.resultsPanel.append(el('div', { class: 'isw-noresult' }, [
-          el('div', { text: "Smart search didn't get an answer from the AI." }),
-          el('button', { class: 'isw-retry', type: 'button', onclick: () => this.runSmart() }, 'Try again')
-        ]));
-        this.updateCounter();
-      } finally {
-        if (seq === this.searchSeq) this.searchBtn.disabled = false;
+        this.relatedError = true;
       }
+      this.relatedLoading = false;
+      if (this.tab === 'related' && this.query === q) this.applyTab();
+      else { this.renderPanel(); this.updateCounter(); }
     }
 
-    // Highlights where a Smart result sits: the quoted sentence, and for a picture, code block or
+    // Highlights where a Related result sits: the quoted sentence, and for a picture, code block or
     // table, that block's title. Falls back to the part's heading, then to the whole part.
-    placeSmart(part, r, q) {
+    placeRelated(part, r) {
       const blocks = textBlocks(part.el);
       const quote = String(r.quote || '').trim();
       const why = String(r.why || '').trim();
@@ -825,15 +775,14 @@
           }
         }
       }
+      const foundQuote = marks.length > 0;
 
       if (kind) {
-        const sel = { picture: 'figure', code: 'pre', table: '.table-wrap' }[kind];
-        blockEl = part.el.querySelector(sel);
+        blockEl = part.el.querySelector({ picture: 'figure', code: 'pre', table: '.table-wrap' }[kind]);
         if (blockEl) {
           blockEl.classList.add('isw-block-hit');
-          const titleSel = { picture: 'figcaption', code: '.msg-code-lang', table: 'thead tr' }[kind];
-          const title = blockEl.querySelector(titleSel);
-          if (title && kind !== 'table' && !title.querySelector('mark')) {
+          const title = kind === 'table' ? null : blockEl.querySelector(kind === 'picture' ? 'figcaption' : '.msg-code-lang');
+          if (title && !title.querySelector('mark')) {
             const tb = textBlocks(title)[0];
             if (tb) marks = marks.concat(wrapRanges(tb, [[0, tb.text.length]], 'isw-mark isw-mark-smart')[0]);
           }
@@ -847,58 +796,102 @@
         else { blockEl = part.el; part.el.classList.add('isw-block-hit'); }
       }
 
-      // Say plainly whether the typed words themselves are in this part, or only the idea.
-      const exact = exactRegex(q).test(textBlocks(part.el).map(b => b.text).join(' '));
-      let shown = quote;
-      if (!marks.some(m => m.classList.contains('isw-mark-smart')) || !quote) {
-        shown = kind === 'code' ? 'Code: ' + ((part.el.querySelector('.msg-code-lang') || {}).textContent || 'code block')
-          : kind === 'picture' ? 'Picture: ' + ((part.el.querySelector('figcaption') || {}).textContent || '')
-          : kind === 'table' ? 'Table: ' + [...part.el.querySelectorAll('thead th')].map(t => t.textContent).filter(Boolean).join(' · ')
-          : quote;
-      }
-      return { part, marks, blockEl, why, quote: shown, tag: exact ? 'exact' : 'related', block: kind, smart: true };
+      let shown = foundQuote ? quote : '';
+      if (!shown && kind === 'code') shown = 'Code: ' + ((part.el.querySelector('.msg-code-lang') || {}).textContent || 'code block');
+      if (!shown && kind === 'picture') shown = 'Picture: ' + ((part.el.querySelector('figcaption') || {}).textContent || '');
+      if (!shown && kind === 'table') shown = 'Table: ' + [...part.el.querySelectorAll('thead th')].map(t => t.textContent).filter(Boolean).join(' · ');
+      if (!shown) shown = quote;
+      return { part, marks, blockEl, why, quote: shown };
     }
 
-    renderSmartResults() {
-      this.resultsPanel.textContent = '';
-      if (!this.matches.length) {
-        this.resultsPanel.append(el('div', { class: 'isw-noresult' }, [
-          el('div', { text: `Nothing on this page seems to match “${this.query}”.` }),
-          el('div', { class: 'isw-noresult-sub', text: 'Try describing it another way.' })
-        ]));
-        this.showPanel(true);
+    renderPanel() {
+      const q = this.query;
+      const nRel = this.relatedFor(q) ? this.related.list.length : null;
+      this.exactTab.textContent = '';
+      this.exactTab.append(el('span', { text: 'Exact words' }), el('span', { class: 'isw-tab-n', text: String(this.exactN || 0) }));
+      this.relatedTab.textContent = '';
+      this.relatedTab.append(icon('sparkle'), el('span', { text: 'Related' }),
+        el('span', { class: 'isw-tab-n', text: nRel != null ? String(nRel) : this.relatedLoading ? '…' : 'AI' }));
+      [[this.exactTab, 'exact'], [this.relatedTab, 'related']].forEach(([t, name]) => {
+        t.setAttribute('aria-selected', String(this.tab === name));
+        t.classList.toggle('isw-tab-on', this.tab === name);
+      });
+
+      const body = this.panelBody;
+      body.textContent = '';
+      this.resultEls = [];
+      if (this.tab === 'exact') {
+        if (!this.matches.length) {
+          const long = q.split(/\s+/).length > 4;
+          body.append(el('div', { class: 'isw-noresult' }, [
+            el('div', { text: q.length < 2 ? 'Keep typing…' : `No exact match for “${q}”.` }),
+            long ? el('div', { class: 'isw-noresult-sub', text: 'Exact search works best for a word or a short phrase. Related can find a whole sentence, or the same idea in other words.' }) : null
+          ]));
+          if (q.length >= 2) body.append(el('button', { class: 'isw-try-smart', type: 'button', onclick: () => this.setTab('related') }, [icon('sparkle'), ' Find related passages with AI']));
+          return;
+        }
+        // one row per part, showing the first occurrence in context
+        const groups = [];
+        this.matches.forEach((m, i) => {
+          const g = groups[groups.length - 1];
+          if (g && g.part === m.part) g.idx.push(i); else groups.push({ part: m.part, idx: [i], snip: m.snip });
+        });
+        groups.slice(0, 40).forEach(g => {
+          const btn = el('button', { class: 'isw-result', type: 'button', onclick: () => { this.showPanel(false); this.goTo(g.idx[0]); } }, [
+            el('span', { class: 'isw-result-top' }, [
+              el('span', { class: 'isw-dot', style: `background:${KINDS[g.part.type].color}`, title: KINDS[g.part.type].label }),
+              el('span', { class: 'isw-result-label', text: this.labelOf(g.part) }),
+              g.idx.length > 1 ? el('span', { class: 'isw-result-n', text: `${g.idx.length} times` }) : null
+            ]),
+            el('span', { class: 'isw-result-quote' }, [(g.snip.cut ? '…' : '') + g.snip.before, el('b', { text: g.snip.hit }), g.snip.after + '…'])
+          ]);
+          g.idx.forEach(i => { this.resultEls[i] = btn; });
+          body.append(btn);
+        });
         return;
       }
-      const nExact = this.matches.filter(m => m.tag === 'exact').length;
-      this.resultsPanel.append(el('div', { class: 'isw-results-head' }, [
-        icon('sparkle'),
-        el('span', { class: 'isw-results-titles' }, [
-          el('span', { class: 'isw-results-title', text: `${this.matches.length} part${this.matches.length === 1 ? '' : 's'} match “${this.query}”` }),
-          el('span', { class: 'isw-results-sub', text: (nExact ? `${nExact} use your exact words` : 'None use your exact words — all are related meaning') + ' · in page order' })
-        ])
-      ]));
-      this.resultEls = this.matches.map((m, i) => {
-        const btn = el('button', { class: 'isw-result', type: 'button', onclick: () => { this.goTo(i); this.showPanel(false); } }, [
+
+      // Related tab
+      if (this.relatedLoading) {
+        body.append(el('div', { class: 'isw-searching' }, [el('span', { class: 'isw-spin', 'aria-hidden': 'true' }), `AI is reading the page for passages related to “${q}”… about 4 seconds`]));
+        return;
+      }
+      if (this.relatedError) {
+        body.append(el('div', { class: 'isw-noresult' }, [
+          el('div', { text: "The AI didn't answer." }),
+          el('button', { class: 'isw-retry', type: 'button', onclick: () => this.runRelated() }, 'Try again')
+        ]));
+        return;
+      }
+      if (!this.matches.length) {
+        body.append(el('div', { class: 'isw-noresult' }, [
+          el('div', { text: nRel === 0 ? `Nothing on this page seems related to “${q}”.` : 'Press Enter to search with AI.' }),
+          nRel === 0 ? el('div', { class: 'isw-noresult-sub', text: 'Try describing it another way.' }) : null
+        ]));
+        return;
+      }
+      body.append(el('div', { class: 'isw-results-sub', text: 'Found by AI, including other words with the same meaning · in page order' }));
+      this.matches.forEach((m, i) => {
+        const btn = el('button', { class: 'isw-result', type: 'button', onclick: () => { this.showPanel(false); this.goTo(i); } }, [
           el('span', { class: 'isw-result-top' }, [
             el('span', { class: 'isw-dot', style: `background:${KINDS[m.part.type].color}`, title: KINDS[m.part.type].label }),
-            el('span', { class: 'isw-result-label', text: m.part.label || m.part.heading || `Part ${this.parts.indexOf(m.part) + 1}` }),
-            el('span', { class: 'isw-tag isw-tag-' + m.tag, text: m.tag === 'exact' ? 'Exact words' : 'Related' })
+            el('span', { class: 'isw-result-label', text: this.labelOf(m.part) })
           ]),
           m.quote ? el('span', { class: 'isw-result-quote' }, this.boldTerms(m.quote)) : null,
           m.why ? el('span', { class: 'isw-result-why' }, [el('span', { class: 'isw-result-why-k', text: 'Why it matched: ' }), m.why]) : null
         ]);
-        this.resultsPanel.append(btn);
-        return btn;
+        this.resultEls[i] = btn;
+        body.append(btn);
       });
-      this.showPanel(true);
     }
+
+    labelOf(part) { return part.label || part.heading || `Part ${this.parts.indexOf(part) + 1}`; }
 
     // The searched words, in bold, inside a quote shown in the results.
     boldTerms(text) {
-      const terms = this.query.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [];
-      const STOP = new Set(['the', 'and', 'for', 'that', 'this', 'with', 'what', 'how', 'was', 'were', 'are', 'from', 'about', 'did', 'does', 'you', 'they']);
-      const keep = terms.filter(t => !STOP.has(t));
       if (/^(Code|Picture|Table): /.test(text)) return [text];
+      const STOP = new Set(['the', 'and', 'for', 'that', 'this', 'with', 'what', 'how', 'was', 'were', 'are', 'from', 'about', 'did', 'does', 'you', 'they']);
+      const keep = (this.query.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []).filter(t => !STOP.has(t));
       if (!keep.length) return ['“' + text + '”'];
       const re = new RegExp('(' + keep.map(esc).join('|') + ')', 'giu');
       const out = ['“'];
@@ -908,23 +901,23 @@
     }
 
     showPanel(open) {
-      if (open && !this.resultsPanel.childNodes.length) return;
+      if (open && !this.query) return;
       this.resultsPanel.hidden = !open;
     }
 
     updateCounter() {
       const n = this.matches.length;
-      this.counter.classList.remove('isw-count-hint');
       const active = !!this.query;
       this.counter.hidden = !active;
       this.prevBtn.hidden = this.nextResBtn.hidden = !active || !n;
       this.clearBtn.hidden = !this.input.value;
       if (!active) return;
-      const [one, many] = this.mode === 'smart' ? ['result', 'results'] : ['match', 'matches'];
-      this.counter.textContent = !n ? `No ${many}`
-        : this.cur < 0 ? `${n} ${n === 1 ? one : many}`
-        : `${this.cur + 1} of ${n}`;
-      this.counter.title = this.mode === 'smart' ? 'Show the list of results' : '';
+      const what = this.tab === 'exact' ? 'exact' : 'related';
+      this.counter.classList.toggle('isw-count-related', this.tab === 'related');
+      this.counter.textContent = this.tab === 'related' && this.relatedLoading ? 'Searching…'
+        : !n ? `No ${what}`
+        : this.cur < 0 ? `${n} ${what}`
+        : `${this.cur + 1} of ${n} ${what}`;
     }
 
     // ‹ › and Enter: step to the previous or next result. From no current result, start from
@@ -956,9 +949,9 @@
       this.cur = i;
       m.marks.forEach(n => n.classList.add('isw-mark-cur'));
       if (m.blockEl) m.blockEl.classList.add('isw-block-cur');
-      (this.resultEls || []).forEach((b, k) => b.classList.toggle('isw-result-on', k === i && this.mode === 'smart'));
+      const on = this.resultEls && this.resultEls[i];
+      (this.resultEls || []).forEach(b => b && b.classList.toggle('isw-result-on', b === on));
       this.updateCounter();
-      this.placePins();
       this.hidePreview();
       const target = this.targetOf(m);
       const y = this.offsetOf(target) - Math.min(this.scroller.clientHeight / 3, 200);

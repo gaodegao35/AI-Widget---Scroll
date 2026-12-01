@@ -29,14 +29,7 @@ window.STUDY_CONTENT.doc = {
     { heading: 'Counting the heat: the sensor network', paras: [
       'The first thing the city did was measure. In the spring of 2022, Millbrook installed 140 small temperature and humidity sensors on streetlight poles, roughly one in every square half-mile, with extra sensors in the neighborhoods that had the most heat-related emergency visits.',
       'Each sensor records the air temperature and humidity every ten minutes and sends the readings to a public data portal. The hardware cost about $180 per sensor. The larger cost was the staff time needed to keep them working: in the first year, about one in eight sensors needed repair or replacement, usually because of water damage or vandalism.',
-      'The data is deliberately simple. Below is a sample of what the portal publishes, showing two sensors at the same moment on a hot evening in August 2022.' ],
-      code: { lang: 'csv — sample from the public sensor portal', body: `sensor_id,neighborhood,timestamp,air_temp_f,humidity_pct,heat_index_f
-MB-017,Linden Park,2022-08-09T21:00,84.2,48,85.6
-MB-018,Linden Park,2022-08-09T21:10,83.7,49,85.0
-MB-091,Eastgate,2022-08-09T21:00,93.1,44,98.4
-MB-092,Eastgate,2022-08-09T21:10,92.8,45,98.2
-MB-104,Rail Yard,2022-08-09T21:00,94.0,41,98.9
-MB-131,Riverside,2022-08-09T21:00,86.5,55,90.3` } },
+      'The data is deliberately simple: each reading is just a sensor number, the neighborhood, the time, the air temperature, the humidity, and a heat index that combines the two.' ] },
 
     { heading: 'The first heat map', paras: [
       'By the end of the first summer, the city had enough data to draw a heat map. It confirmed what east side residents had been saying for years, and it surprised almost everyone else with how large the differences were.',
@@ -93,23 +86,7 @@ MB-131,Riverside,2022-08-09T21:00,86.5,55,90.3` } },
 
     { heading: 'Deciding where to start: the priority score', paras: [
       'With limited money, the city had to decide which blocks to cool first. Rather than leave the choice to the loudest voices at public meetings, the planning department built a simple scoring formula and published it, so that anyone could check why their block was or was not on the list.',
-      'The score combines four things for every city block: how hot it gets, how far its tree cover falls short of the city\'s goal, how vulnerable its residents are, and how many people walk or wait for buses there. The weights were set after two rounds of public comment. An early draft gave heat alone half the weight; residents argued successfully that the people affected should count for more.' ],
-      code: { lang: 'the city\'s published block priority formula', body: `# Each input is scaled from 0 (best in the city) to 1 (worst in the city).
-
-heat        = scale(evening_air_temp)            # from the sensor network
-canopy_gap  = scale(30% - tree_canopy_pct)       # how far below the 30% goal
-vulnerable  = scale(share_65_plus_alone
-                    + share_no_air_conditioning
-                    + share_below_poverty_line)
-foot_traffic = scale(daily_bus_boardings + pedestrian_count)
-
-priority = 0.35 * heat
-         + 0.25 * canopy_gap
-         + 0.30 * vulnerable
-         + 0.10 * foot_traffic
-
-# Blocks are funded from the highest score down.
-# Ties go to the block with more residents.` } },
+      'The score combines four things for every city block: how hot it gets, how far its tree cover falls short of the city\'s goal, how vulnerable its residents are, and how many people walk or wait for buses there. The weights were set after two rounds of public comment. An early draft gave heat alone half the weight; residents argued successfully that the people affected should count for more. In the final version, heat counts for 35 percent of the score, resident vulnerability for 30 percent, the tree canopy gap for 25 percent, and foot traffic for 10 percent.' ] },
 
     { heading: 'Strategy one: trees', paras: [
       'Trees were the centerpiece of the plan from the beginning, and the most popular part of it with residents. In early 2022 the city council approved a program called 10,000 Trees by 2030, with the goal of raising Eastgate\'s canopy from 8 percent to 20 percent and the citywide canopy from 24 percent to 30 percent.',

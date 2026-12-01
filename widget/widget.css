@@ -63,26 +63,15 @@
 .isw-help-p { display: block; margin-bottom: 7px; }
 .isw-help-p b { color: #fff; }
 
-/* search: [Exact | ✦ Smart] [icon  input  2 of 7  ‹ ›  ✕] [Search] [?] */
+/* search: [icon  input  2 of 7 exact  ‹ ›  ✕] [?], with a dropdown of two tabs */
 .isw-search { position: relative; min-width: 0; }
 .isw-searchform { display: flex; align-items: center; gap: 6px; }
-.isw-mode { display: inline-flex; flex: none; background: #f0f0f4; border-radius: 9px; padding: 2px; }
-.isw-tools .isw-modebtn {
-  display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent;
-  padding: 4px 9px; border-radius: 7px; font-size: 12.5px; font-weight: 600; color: var(--isw-dim);
-}
-.isw-tools .isw-modebtn[aria-pressed="true"] { background: #fff; color: var(--isw-ink); box-shadow: 0 1px 2px rgba(20,20,40,.16); }
-.isw-tools .isw-modebtn-smart[aria-pressed="true"] { color: var(--isw-acc); }
-.isw-tools .isw-modebtn:focus-visible { outline: 2px solid var(--isw-acc); outline-offset: -2px; }
-
 .isw-field {
-  display: flex; align-items: center; gap: 2px; width: 300px; max-width: 32vw;
+  display: flex; align-items: center; gap: 2px; width: 340px; max-width: 34vw;
   border: 1px solid var(--isw-line); border-radius: 8px; background: #fff; padding: 0 4px 0 9px;
 }
 .isw-field:focus-within { border-color: var(--isw-acc); box-shadow: 0 0 0 1px var(--isw-acc); }
-.isw-field-smart { border-color: #c8c1f6; background: #fbfaff; }
 .isw-field-icon { display: inline-flex; color: #8d8d98; flex: none; }
-.isw-field-smart .isw-field-icon { color: var(--isw-acc); }
 .isw-input {
   flex: 1; min-width: 50px; font: inherit; padding: 7px 6px; border: 0; background: transparent; color: inherit; outline: none;
 }
@@ -92,32 +81,36 @@
   font-size: 12px; color: var(--isw-dim); white-space: nowrap; font-variant-numeric: tabular-nums;
 }
 .isw-tools .isw-count:hover { background: #f0f0f5; }
-.isw-tools .isw-count.isw-count-hint { color: var(--isw-acc); font-style: italic; }
+.isw-tools .isw-count.isw-count-related { color: var(--isw-acc); }
 .isw-tools .isw-step, .isw-tools .isw-clearx {
   flex: none; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
   border: 0; background: none; border-radius: 6px; padding: 0; color: #55556a;
 }
 .isw-tools .isw-step:hover, .isw-tools .isw-clearx:hover { background: #ececf3; color: var(--isw-ink); }
 .isw-tools .isw-clearx { color: #8d8d98; }
-.isw-tools .isw-go {
-  flex: none; border: 1px solid var(--isw-acc); border-radius: 8px; background: var(--isw-acc); color: #fff;
-  padding: 6px 13px; font-weight: 600;
-}
-.isw-tools .isw-go:hover:not(:disabled) { background: #3c2fb5; }
-.isw-tools .isw-go:disabled { opacity: .55; cursor: default; }
 
 /* results drop under the search box, aligned to its right edge */
 .isw-results-panel {
   position: absolute; z-index: 40; top: calc(100% + 6px); right: 0; width: 480px; max-width: 70vw;
   background: #fff; border: 1px solid var(--isw-line); border-radius: 10px;
   box-shadow: 0 12px 30px rgba(20,20,40,.14); padding: 6px; display: flex; flex-direction: column; gap: 2px;
-  max-height: 60vh; overflow-y: auto;
+  max-height: 62vh; overflow-y: auto;
 }
-.isw-results-head { display: flex; align-items: flex-start; gap: 7px; padding: 6px 9px 8px; color: var(--isw-acc); border-bottom: 1px solid #efeff3; margin-bottom: 3px; }
-.isw-results-head .isw-icon { margin-top: 2px; }
-.isw-results-titles { display: flex; flex-direction: column; min-width: 0; }
-.isw-results-title { font-weight: 650; }
-.isw-results-sub { font-size: 11.5px; color: var(--isw-dim); }
+/* the two tabs: Exact words (default) and ✦ Related (AI) */
+.isw-tabs { position: sticky; top: -6px; z-index: 1; display: flex; gap: 4px; background: #fff; padding: 2px 2px 7px; margin: -2px 0 4px; border-bottom: 1px solid #efeff3; }
+.isw-tools .isw-tab {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--isw-line); background: #fff; border-radius: 8px; padding: 6px 10px; font-weight: 600; color: var(--isw-dim);
+}
+.isw-tools .isw-tab:hover { border-color: #c9c9d2; color: var(--isw-ink); }
+.isw-tools .isw-tab.isw-tab-on { background: #fff6d6; border-color: #f1c84b; color: #5c3f00; }
+.isw-tools .isw-tab-related { color: var(--isw-acc); }
+.isw-tools .isw-tab-related.isw-tab-on { background: var(--isw-acc-soft); border-color: #b9b0f5; color: var(--isw-acc); }
+.isw-tools .isw-tab:focus-visible { outline: 2px solid var(--isw-acc); outline-offset: 1px; }
+.isw-tab-n { font-size: 11px; font-weight: 700; background: rgba(0,0,0,.06); border-radius: 9px; padding: 0 7px; min-width: 20px; text-align: center; }
+.isw-panel-body { display: flex; flex-direction: column; gap: 2px; }
+.isw-results-sub { font-size: 11.5px; color: var(--isw-dim); padding: 2px 10px 4px; }
+.isw-result-n { flex: none; font-size: 11px; color: var(--isw-dim); }
 .isw-tools .isw-result {
   display: flex; flex-direction: column; gap: 3px; text-align: left; width: 100%;
   background: #fff; border: 1px solid transparent; border-radius: 8px; padding: 8px 10px;
@@ -126,11 +119,8 @@
 .isw-tools .isw-result.isw-result-on { background: #f3f1fe; border-color: #cfc8f7; }
 .isw-result-top { display: flex; align-items: center; gap: 7px; }
 .isw-result-label { flex: 1; min-width: 0; font-weight: 650; font-size: 13px; }
-.isw-tag { flex: none; font-size: 10.5px; font-weight: 700; letter-spacing: .03em; border-radius: 4px; padding: 1px 6px; text-transform: uppercase; }
-.isw-tag-exact { background: #fff1c2; color: #7a5200; }
-.isw-tag-related { background: var(--isw-acc-soft); color: var(--isw-acc); }
 .isw-result-quote { font-size: 13px; color: #34343c; padding-left: 15px; }
-.isw-result-quote b { font-weight: 700; color: var(--isw-ink); background: #fff1c2; border-radius: 2px; }
+.isw-result-quote b { font-weight: 700; color: var(--isw-ink); background: #ffe58a; border-radius: 2px; padding: 0 1px; }
 .isw-result-why { font-size: 11.5px; color: var(--isw-dim); padding-left: 15px; }
 .isw-result-why-k { font-weight: 600; }
 .isw-noresult { padding: 8px 10px; color: var(--isw-ink); display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
@@ -179,8 +169,7 @@ mark.isw-mark-smart.isw-mark-flash { animation-name: isw-mark-flash-smart; }
 .isw-rail .isw-toggle:focus-visible { outline: 2px solid var(--isw-acc); outline-offset: -3px; }
 
 .isw-track { position: relative; flex: 1; min-height: 0; }
-.isw-segs, .isw-pins { position: absolute; inset: 6px 0; }
-.isw-pins { pointer-events: none; z-index: 2; }
+.isw-segs { position: absolute; inset: 6px 0; }
 .isw-rail .isw-seg {
   position: absolute; left: 0; right: 0; display: block;
   background: transparent; border: 0; border-radius: 0; padding: 1px 0;
@@ -189,11 +178,6 @@ mark.isw-mark-smart.isw-mark-flash { animation-name: isw-mark-flash-smart; }
 .isw-rail .isw-seg:hover .isw-tick, .isw-rail .isw-seg.isw-here .isw-tick { opacity: 1; }
 .isw-rail .isw-seg.isw-hit .isw-tick { opacity: 1; margin-left: 12px; margin-right: 6px; box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--isw-ink); }
 .isw-rail .isw-seg:focus-visible { outline: 2px solid var(--isw-acc); outline-offset: -2px; }
-/* one pin per search match, at its own height */
-.isw-pin { position: absolute; left: 10px; right: 3px; height: 3px; border-radius: 2px; background: var(--isw-find-cur); box-shadow: 0 0 0 1px #fff; }
-.isw-pin-smart { background: var(--isw-acc); }
-.isw-pin-cur { left: 3px; height: 5px; margin-top: -1px; background: #d9480f; }
-.isw-pin-smart.isw-pin-cur { background: #2a1f9e; }
 
 .isw-thumb {
   position: absolute; left: 4px; width: 6px; border-radius: 4px; z-index: 3;
@@ -275,8 +259,6 @@ mark.isw-mark-smart.isw-mark-flash { animation-name: isw-mark-flash-smart; }
   flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600;
   background: rgba(255,255,255,.12); border-radius: 4px; padding: 1px 7px;
 }
-.isw-pv-thumb { margin: 6px 0 8px; background: #fff; border-radius: 6px; overflow: hidden; }
-.isw-pv-thumb svg { display: block; width: 100%; height: auto; max-height: 190px; }
 .isw-pv-text { margin: 0; }
 .isw-pv-loading { color: #c4c4ce; display: flex; align-items: center; font-size: 12.5px; }
 .isw-pv-error { color: #ffb3b3; }
