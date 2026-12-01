@@ -51,13 +51,20 @@ Return ONLY JSON: {"here": "...", "match": ${p.query ? '"..."' : 'null'}}
 The part${p.heading ? ` is headed "${p.heading}" and` : ''} reads:
 ${p.text}`,
 
-  // Feature 3: search box, sent when the participant submits a search.
+  // Feature 3: search box, Smart mode, sent when the participant submits a search. (Exact mode runs
+  // in the browser and never calls the AI.) The quote lets the page highlight the matching sentence.
   search: (p) => `A reader of a long ${p.kind === 'conversation' ? 'conversation' : 'article'} is looking for: "${p.query}"
 
-Rank the numbered parts below by how well each answers what the reader means. Paraphrases count; shared words are not required. Omit parts that do not match.
+Find the parts that contain what the reader means. Paraphrases and related ideas count; shared words are not required. Leave out every part that does not really contain it — never include a part only to say it does not match.
+
+For each matching part give:
+- "id": the part's id.
+- "quote": the sentence or phrase in that part that best shows the match, copied EXACTLY, word for word, from the part's text, 4 to 25 words. Never copy from a bracketed [Picture: ...], [Code block ...] or [Table ...] description. Use "" if the match is only in the picture, code or table.
+- "block": "picture", "code" or "table" if the match is mainly that part's picture, code block or table; otherwise null.
+- "why": under 12 words, plain language, saying why this part matches.
 
 Return ONLY a JSON array, best first, at most 6 entries:
-[{"id": "...", "why": "under 12 words, saying what is there"}]
+[{"id": "...", "quote": "...", "block": null, "why": "..."}]
 
 If nothing matches, return [].
 

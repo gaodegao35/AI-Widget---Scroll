@@ -99,7 +99,7 @@ body {
 }
 .docapp { position: absolute; inset: 0; background: #fff; display: flex; flex-direction: column; }
 .scrollwrap { position: relative; flex: 1; min-height: 0; }
-.scrollwrap .page-scroll { position: absolute; inset: 0; right: 34px; }
+.scrollwrap .page-scroll { position: absolute; inset: 0; right: 40px; }
 
 /* chat bubbles */
 .page-conversation { max-width: 760px; }

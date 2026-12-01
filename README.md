@@ -13,16 +13,16 @@ Static pages plus one serverless function. No build step, no framework, no datab
 
 | Feature | AI? | When it calls Claude | Where it is |
 |---|---|---|---|
-| Labeled markers | yes | once, when a page loads (`labels`) | an **outline** panel, opened by clicking the list icon at the top of the rail and closed with its ×; while it is open the rail is hidden |
-| Hover preview of a part | yes | each hover on a rail mark or outline item (`preview`) | dark card beside the pointer |
-| Search box, words or a whole question | yes | when the participant submits (`search`) | right side of the page's title bar |
-| Back ("Previous spot" and "Next spot") | no | never | right side of the page's title bar |
+| Labeled markers | yes | once, when a page loads (`labels`) | an **outline** panel, opened by the **‹ arrow** at the top of the rail and closed with its **›**; while it is open the rail is hidden. A one-time hint points at the arrow when the labels are ready |
+| Hover preview of a part | yes | each hover on a rail mark or outline item (`preview`) | dark card beside the pointer; it stays open while the cursor moves onto it |
+| Search: **Exact** or **✦ Smart** | Smart only | Smart: when the participant presses Enter (`search`). Exact never calls the AI | right side of the page's title bar |
+| **Back / Forward** | no | never | right side of the page's title bar |
 
 The **rail** replaces the native scrollbar (which is hidden): a proportional map of the page with a
 draggable thumb. Each mark's **color** says what kind of content is there, read from the page and
 never from the AI. The outline shows the same color as a small dot before each label, with a legend
-at its foot. There are no text badges on the rail or in the outline; the kind's name appears only in
-the preview. Search matches get a dark ring on the rail and a dark outline in the list.
+at its foot. Parts holding a search match get a dark ring on the rail and in the outline, and every
+match also gets a thin **pin** on the rail at its own height.
 
 | Color | Content |
 |---|---|
@@ -31,17 +31,34 @@ the preview. Search matches get a dark ring on the rail and a dark outline in th
 | green | code or data |
 | amber | a table |
 
-The **preview** shows the label, one sentence (at most 20 words) on what the part says, what comes
-just before it, and — when a search is active — whether the part matches that search. The search
-text is the only participant input the preview sends.
+The **preview** shows the label, one sentence (at most 20 words) on what the part says, and for a
+picture part the picture itself, shown at once while the sentence loads. If the part is in the
+current search results, it also shows why it matched — taken from the search, so no extra wait. The
+preview no longer receives the search text.
 
-**Previous spot** saves a position when the participant stays on it for 5 seconds and then moves
-away, or jumps away from it with the outline, the rail or a search result. Arriving by a jump also
-counts as a stop. **Next spot** undoes Previous spot, like a browser's forward button; a new stop
-or jump clears it, as visiting a new page does in a browser. Tunable in `CONFIG` at the top of `widget/widget.js` (`dwellMs`, `leaveFraction`).
+**Search** has two modes, switched by the **Exact | ✦ Smart** control beside the box, with a **?**
+that explains both:
 
-No keyboard shortcut is bound anywhere in the app, so the browser's own find (Ctrl/Cmd+F) is never
-intercepted.
+- **Exact** runs in the browser as the participant types. Every occurrence of the word or phrase is
+  highlighted on the page (yellow; the current one orange) and pinned on the rail. If nothing
+  matches, it offers to rerun the query as a Smart search — Exact is meant for words and short
+  phrases.
+- **✦ Smart** asks the AI on Enter. Each result shows the part's label, an **Exact words** or
+  **Related** tag (whether the typed words themselves appear in that part), the matching sentence,
+  and a smaller "Why it matched" line. On the page the matching sentence is highlighted in purple;
+  when the match is a picture, code block or table, that block is ringed and its title (caption or
+  code-file name) is highlighted. Parts the AI does not consider a match are never listed.
+- In both modes **‹ ›** (or Enter / Shift+Enter in the box) hop between results in page order, and
+  every jump highlights where you land. **✕** or **Esc** clears the search, and emptying the box
+  clears the results and highlights straight away.
+
+**Back** returns to where the participant was before their last jump — a click in the outline, on
+the rail, or on a search result (a run of ‹ › steps counts as one jump). **Forward** undoes Back. A
+**?** beside them says so. Plain scrolling never records a spot (the earlier dwell-based "Previous
+spot" was cut after 6 of 7 participants misread it).
+
+No global keyboard shortcut is bound anywhere in the app, so the browser's own find (Ctrl/Cmd+F) is
+never intercepted. Enter, Shift+Enter and Esc are handled only inside the focused search box.
 
 ## Running a session (moderated)
 
