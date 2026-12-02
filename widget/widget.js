@@ -15,8 +15,9 @@
  *                picture), and says why each part matched.
  *      ‹ › step through the results of the tab that is showing.
  *   4. Back / Forward (no AI), a floating bubble at the top left, just below the title bar: Back returns to where you were
- *      before your last jump (outline, rail, or search result); Forward undoes Back. Plain
- *      scrolling never records a spot. Each button explains itself in a tooltip on its first hovers.
+ *      before your last jump (outline, rail, or search result), or to the last place you stayed
+ *      for a few seconds before scrolling away; Forward undoes Back. Each button explains itself
+ *      in a tooltip on its first hovers.
  *
  * Constraints respected here:
  *   - No storage of any kind: no localStorage, sessionStorage, IndexedDB, or cookies.
@@ -38,7 +39,9 @@
     exactDelayMs: 120,     // search waits this long after the last keystroke
     outlineWidth: 300,     // px; the page narrows by this much while the outline is open
     railWidth: 40,         // keep in step with .scrollwrap .page-scroll { right } in study.css
-    tipShows: 3            // the Back / Forward tooltips appear on this many hovers, then stop
+    tipShows: 3,           // the Back / Forward tooltips appear on this many hovers, then stop
+    dwellMs: 3000,         // staying this long in one place makes it a spot Back can return to…
+    leaveFraction: 0.5     // …once you scroll more than this share of the screen away from it
   };
 
   // Content kind is read from the page itself, never from the AI, so its color cannot be wrong.
@@ -171,6 +174,7 @@
       this.kind = kind;
       this.history = [];          // saved scroll positions, in memory only
       this.forward = [];          // spots left by pressing Back, for Forward
+      this.restY = 0;             // where the reader last stayed put (the page opens at the top)
       this.previews = new Map();
       this.inflight = new Set();
       this.hits = new Set();      // ids of parts that hold a search match
@@ -401,14 +405,14 @@
       };
       document.addEventListener('mousedown', this.onDocDown);
 
-      this.onScroll = () => this.updateThumb();
+      this.onScroll = () => { this.updateThumb(); if (!this.suppress) this.onUserScroll(); };
       this.scroller.addEventListener('scroll', this.onScroll, { passive: true });
       this.resizeObs = new ResizeObserver(() => this.layout());
       this.resizeObs.observe(this.scroller);
     }
 
     destroy() {
-      clearTimeout(this.hoverTimer); clearTimeout(this.hideTimer); clearTimeout(this.typeTimer);
+      clearTimeout(this.hoverTimer); clearTimeout(this.hideTimer); clearTimeout(this.typeTimer); clearTimeout(this.dwellTimer);
       clearInterval(this.anim);
       this.hideHint();
       this.clearMarks();
@@ -940,6 +944,7 @@
       const target = this.targetOf(m);
       const y = this.offsetOf(target) - Math.min(this.scroller.clientHeight / 3, 200);
       this.scrollTo(y).then(() => {
+        this.armDwell();
         m.marks.forEach(n => this.flash(n, 'isw-mark-flash', true));
         if (m.blockEl) this.flash(m.blockEl, 'isw-block-flash', true);
       });
@@ -958,13 +963,29 @@
       // clicking the outline or the rail is a jump: remember where you were
       this.pushHistory(this.scroller.scrollTop);
       this.hidePreview();
-      this.scrollTo(this.offsetOf(part.el) - 24);
+      this.scrollTo(this.offsetOf(part.el) - 24).then(() => this.armDwell());
       this.flash(part.el, 'isw-flash');
     }
 
-    // Works like a browser: a new jump clears Forward.
+    // Scrolling by hand: once the reader has stayed somewhere for dwellMs, that place is a resting
+    // spot; scrolling well away from it saves it for Back.
+    onUserScroll() {
+      const y = this.scroller.scrollTop;
+      if (this.restY != null && Math.abs(y - this.restY) > this.scroller.clientHeight * CONFIG.leaveFraction) {
+        this.pushHistory(this.restY);
+      }
+      this.armDwell();
+    }
+
+    armDwell() {
+      clearTimeout(this.dwellTimer);
+      this.dwellTimer = setTimeout(() => { this.restY = this.scroller.scrollTop; }, CONFIG.dwellMs);
+    }
+
+    // Works like a browser: a new spot clears Forward.
     pushHistory(y) {
       this.forward = [];
+      this.restY = null;                         // this spot is saved; wait for the next resting place
       const saved = addSpot(this.history, y);
       this.updateBack(saved);
     }
@@ -973,7 +994,8 @@
       const y = this.history.pop();
       if (y == null) return;
       addSpot(this.forward, this.scroller.scrollTop);
-      this.scrollTo(y);
+      this.restY = null;
+      this.scrollTo(y).then(() => this.armDwell());
       this.updateBack(false);
     }
 
@@ -981,7 +1003,8 @@
       const y = this.forward.pop();
       if (y == null) return;
       addSpot(this.history, this.scroller.scrollTop);
-      this.scrollTo(y);
+      this.restY = null;
+      this.scrollTo(y).then(() => this.armDwell());
       this.updateBack(false);
     }
 
@@ -989,8 +1012,8 @@
       this.backBtn.disabled = this.history.length === 0;
       this.nextBtn.disabled = this.forward.length === 0;
       this.backTip.textContent = this.history.length
-        ? 'Go back to where you were before your last jump — a click in the outline, on the scrollbar, or on a search result. Scrolling doesn’t count.'
-        : 'Nothing to go back to yet. Back returns you to where you were before a jump — a click in the outline, on the scrollbar, or on a search result.';
+        ? 'Go back to your previous spot: where you were before your last jump, or the last place you stayed for a few seconds before scrolling away.'
+        : 'Nothing to go back to yet. Back saves a spot when you jump (outline, scrollbar, search) or stay somewhere for a few seconds and then scroll away.';
       this.nextTip.textContent = this.forward.length
         ? 'Undo Back: return to where you were before you pressed it.'
         : 'Forward undoes Back. Nothing to undo yet.';

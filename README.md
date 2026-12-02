@@ -55,10 +55,11 @@ shown in the search results, not in the preview. The preview never receives the 
   and every jump highlights where you land. **✕** or **Esc** clears the search, and emptying the
   box clears the results and highlights straight away. Typing new text returns to Exact words.
 
-**Back** returns to where the participant was before their last jump — a click in the outline, on
-the rail, or on a search result (a run of ‹ › steps counts as one jump). **Forward** undoes Back. Each
-button explains itself in a tooltip on its first three hovers on each page, then the tooltip stops appearing, so there is no separate **?**. Plain scrolling never records a spot (the earlier dwell-based "Previous
-spot" was cut after 6 of 7 participants misread it).
+**Back** returns to the previous spot. A spot is saved in two ways: every jump (a click in the
+outline, on the rail, or on a search result; a run of ‹ › steps counts as one jump), and every place
+the participant stays for 3 seconds (`CONFIG.dwellMs`) and then scrolls more than half a screen away
+from. A quick scroll-through saves nothing. **Forward** undoes Back. Each button explains itself in
+a tooltip on its first three hovers on each page, then the tooltip stops appearing.
 
 No global keyboard shortcut is bound anywhere in the app, so the browser's own find (Ctrl/Cmd+F) is
 never intercepted. Enter, Shift+Enter and Esc are handled only inside the focused search box.
