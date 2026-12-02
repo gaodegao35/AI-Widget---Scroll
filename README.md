@@ -56,7 +56,7 @@ shown in the search results, not in the preview. The preview never receives the 
 
 **Back** returns to where the participant was before their last jump — a click in the outline, on
 the rail, or on a search result (a run of ‹ › steps counts as one jump). **Forward** undoes Back. Each
-button explains itself in a tooltip on hover or keyboard focus, so there is no separate **?**. Plain scrolling never records a spot (the earlier dwell-based "Previous
+button explains itself in a tooltip on its first three hovers on each page, then the tooltip stops appearing, so there is no separate **?**. Plain scrolling never records a spot (the earlier dwell-based "Previous
 spot" was cut after 6 of 7 participants misread it).
 
 No global keyboard shortcut is bound anywhere in the app, so the browser's own find (Ctrl/Cmd+F) is

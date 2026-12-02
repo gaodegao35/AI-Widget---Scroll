@@ -16,7 +16,7 @@
  *      ‹ › step through the results of the tab that is showing.
  *   4. Back / Forward (no AI), a floating bubble at the top left, just below the title bar: Back returns to where you were
  *      before your last jump (outline, rail, or search result); Forward undoes Back. Plain
- *      scrolling never records a spot. Each button explains itself in a hover tooltip.
+ *      scrolling never records a spot. Each button explains itself in a tooltip on its first hovers.
  *
  * Constraints respected here:
  *   - No storage of any kind: no localStorage, sessionStorage, IndexedDB, or cookies.
@@ -37,7 +37,8 @@
     maxResults: 6,
     exactDelayMs: 120,     // search waits this long after the last keystroke
     outlineWidth: 300,     // px; the page narrows by this much while the outline is open
-    railWidth: 40          // keep in step with .scrollwrap .page-scroll { right } in study.css
+    railWidth: 40,         // keep in step with .scrollwrap .page-scroll { right } in study.css
+    tipShows: 3            // the Back / Forward tooltips appear on this many hovers, then stop
   };
 
   // Content kind is read from the page itself, never from the AI, so its color cannot be wrong.
@@ -203,7 +204,22 @@
 
       // Back / Forward float as a bubble just below the title bar, top left. Each button explains
       // itself in a tooltip on hover or focus, so no separate "?" is needed.
-      const tipped = (btn, tip) => el('span', { class: 'isw-tipwrap' }, [btn, tip]);
+      // A tooltip is shown on the first few hovers only, then stays out of the way. The count lives
+      // in memory for this page, like everything else.
+      const tipped = (btn, tip) => {
+        const wrap = el('span', { class: 'isw-tipwrap' }, [btn, tip]);
+        let shown = 0, timer = null;
+        const start = () => { clearTimeout(timer); timer = setTimeout(() => { shown++; }, 300); };
+        const stop = () => {
+          clearTimeout(timer);
+          if (shown >= CONFIG.tipShows) wrap.classList.add('isw-tip-off');
+        };
+        wrap.addEventListener('mouseenter', start);
+        wrap.addEventListener('mouseleave', stop);
+        wrap.addEventListener('focusin', start);
+        wrap.addEventListener('focusout', stop);
+        return wrap;
+      };
       this.navFloat = el('div', { class: 'isw-navfloat' }, [
         el('div', { class: 'isw-nav', role: 'group', 'aria-label': 'Back and forward on this page' }, [
           tipped(this.backBtn = el('button', {

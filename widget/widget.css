@@ -58,6 +58,7 @@
 }
 .isw-tip::before { content: ''; position: absolute; top: -5px; left: 18px; width: 10px; height: 10px; background: #1c1c22; transform: rotate(45deg); }
 .isw-tipwrap:hover .isw-tip, .isw-tipwrap:focus-within .isw-tip { opacity: 1; visibility: visible; transition-delay: .25s, 0s; }
+.isw-tipwrap.isw-tip-off .isw-tip { display: none; }
 
 /* "?" help: a short explanation on hover or keyboard focus */
 .isw-help { position: relative; display: inline-flex; flex: none; }
