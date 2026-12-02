@@ -193,7 +193,6 @@
     const wrap = el('div', { class: 'scrollwrap' }, [scroller]);
     // Back and search sit on the right of this page's own title bar.
     const tools = el('div', { class: 'head-tools' });
-    const navHost = el('div', { class: 'head-nav' });     // Back / Forward, under the title
 
     let stage;
     if (kind === 'conversation') {
@@ -205,10 +204,7 @@
           ...(data.sidebar || []).map(t => el('div', { class: 'chat-conv', text: t }))
         ]),
         el('div', { class: 'chat-main' }, [
-          el('div', { class: 'chat-head' }, [
-            el('div', { class: 'head-left' }, [el('span', { class: 'chat-title', text: data.title }), navHost]),
-            tools
-          ]),
+          el('div', { class: 'chat-head' }, [el('span', { class: 'chat-title', text: data.title }), tools]),
           wrap,
           // decorative: inert and unfocusable, so a participant cannot type into it.
           el('div', { class: 'chat-composer', 'aria-hidden': 'true' }, [el('span', { text: 'Message the assistant…' })])
@@ -217,26 +213,21 @@
     } else {
       stage = el('div', { class: 'docapp' }, [
         el('div', { class: 'doc-head' }, [
-          el('div', { class: 'head-left' }, [
-            el('div', { class: 'doc-brand' }, [
-              el('span', { class: 'doc-site', text: 'The Long Read' }),
-              el('span', { class: 'doc-section', text: 'Cities · Climate' })
-            ]),
-            navHost
-          ]),
+          el('span', { class: 'doc-site', text: 'The Long Read' }),
+          el('span', { class: 'doc-section', text: 'Cities · Climate' }),
           tools
         ]),
         wrap
       ]);
     }
-    return { stage, scroller, parts, tools, navHost };
+    return { stage, scroller, parts, tools };
   }
 
   // One content page, with the AI scrolling tool in place of the native scrollbar.
   function contentPage(page, isLast) {
     return () => {
       const kind = page === 'chat' ? 'conversation' : 'document';
-      const { stage: inner, scroller, parts, tools, navHost } = renderContent(CONTENT[page], kind);
+      const { stage: inner, scroller, parts, tools } = renderContent(CONTENT[page], kind);
       const stage = el('div', { class: 'stage' }, [inner]);
 
       const wrap = el('div', { class: 'content-screen' }, [
@@ -248,7 +239,7 @@
       ]);
 
       requestAnimationFrame(() => {
-        STATE.widget = new window.ScrollWidget(scroller, parts, kind, tools, navHost);
+        STATE.widget = new window.ScrollWidget(scroller, parts, kind, tools);
       });
       return wrap;
     };

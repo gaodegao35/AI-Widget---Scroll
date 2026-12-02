@@ -32,11 +32,11 @@
 .isw-tools .isw-retry, .isw-retry { background: #fff; border: 1px solid var(--isw-line); border-radius: 7px; padding: 3px 9px; font-size: 11.5px; }
 .isw-tools .isw-retry:hover { border-color: var(--isw-acc); color: var(--isw-acc); }
 
-/* Back / Forward: a joined pair under the page title (or, with no slot for it, floating top left) */
+/* Back / Forward: a joined pair floating just below the title bar, top left (or in a slot if given) */
 .isw-navfloat { position: relative; z-index: 30; }
 .isw-navfloat.isw-navfloat-over { position: absolute; top: 10px; left: 14px; z-index: 15; }
 .isw-nav { display: inline-flex; border: 1px solid var(--isw-line); border-radius: 9px; background: #fff; }
-.isw-navfloat-over .isw-nav { box-shadow: 0 2px 8px rgba(20,20,40,.08); }
+.isw-navfloat-over .isw-nav { box-shadow: 0 4px 14px rgba(20,20,40,.12); }
 .isw-tipwrap { position: relative; display: inline-flex; }
 .isw-tipwrap + .isw-tipwrap { border-left: 1px solid var(--isw-line); }
 .isw-navfloat .isw-navbtn {

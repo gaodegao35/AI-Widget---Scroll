@@ -14,7 +14,7 @@
  *                highlights the matching sentence (or the title of a matching code block, table or
  *                picture), and says why each part matched.
  *      ‹ › step through the results of the tab that is showing.
- *   4. Back / Forward (no AI), under the page title at the top left: Back returns to where you were
+ *   4. Back / Forward (no AI), a floating bubble at the top left, just below the title bar: Back returns to where you were
  *      before your last jump (outline, rail, or search result); Forward undoes Back. Plain
  *      scrolling never records a spot. Each button explains itself in a hover tooltip.
  *
@@ -160,8 +160,8 @@
      *  @param {Array} parts [{id, el, heading, text}] in document order
      *  @param {'conversation'|'document'} kind
      *  @param {HTMLElement} headerHost the right side of the page's title bar: search goes here
-     *  @param {HTMLElement} [navHost] under the page title: Back / Forward go here (else they float
-     *         in the page's top-left corner) */
+     *  @param {HTMLElement} [navHost] optional slot for Back / Forward; by default they float as a
+     *         bubble in the page's top-left corner, just below the title bar's bottom line */
     constructor(scroller, parts, kind, headerHost, navHost) {
       this.navHost = navHost;
       this.scroller = scroller;
@@ -201,8 +201,8 @@
     buildHeader(host) {
       this.headerHost = host;
 
-      // Back / Forward sit under the page title. Each button explains itself in a tooltip on hover
-      // or focus, so no separate "?" is needed.
+      // Back / Forward float as a bubble just below the title bar, top left. Each button explains
+      // itself in a tooltip on hover or focus, so no separate "?" is needed.
       const tipped = (btn, tip) => el('span', { class: 'isw-tipwrap' }, [btn, tip]);
       this.navFloat = el('div', { class: 'isw-navfloat' }, [
         el('div', { class: 'isw-nav', role: 'group', 'aria-label': 'Back and forward on this page' }, [

@@ -16,7 +16,7 @@ Static pages plus one serverless function. No build step, no framework, no datab
 | Labeled markers | yes | once, when a page loads (`labels`) | an **outline** panel, opened by the **‹ arrow** at the top of the rail and closed with its **›**; while it is open the rail is hidden. A one-time hint points at the arrow when the labels are ready |
 | Hover preview of a part | yes | the first hover on a rail mark or outline item (`preview`); later hovers on the same part reuse it | dark card beside the pointer; it stays open while the cursor moves onto it |
 | Search box with two tabs: **Exact words** and **✦ Related** | Related only | when the participant opens the Related tab (`search`). Exact words never calls the AI | right side of the page's title bar |
-| **Back / Forward** | no | never | under the page title, top left |
+| **Back / Forward** | no | never | a floating bubble at the top left of the page, just below the title bar |
 
 The **rail** replaces the native scrollbar (which is hidden): a proportional map of the page with a
 draggable thumb. Each mark's **color** says what kind of content is there, read from the page and
