@@ -16,7 +16,7 @@ Static pages plus one serverless function. No build step, no framework, no datab
 | Labeled markers | yes | once, when a page loads (`labels`) | an **outline** panel, opened by the **‹ arrow** at the top of the rail and closed with its **›**; while it is open the rail is hidden. A one-time hint points at the arrow when the labels are ready |
 | Hover preview of a part | yes | the first hover on a rail mark or outline item (`preview`); later hovers on the same part reuse it | dark card beside the pointer; it stays open while the cursor moves onto it |
 | Search box with two tabs: **Exact words** and **✦ Related** | Related only | when the participant opens the Related tab (`search`). Exact words never calls the AI | right side of the page's title bar |
-| **Back / Forward** | no | never | right side of the page's title bar |
+| **Back / Forward** | no | never | under the page title, top left |
 
 The **rail** replaces the native scrollbar (which is hidden): a proportional map of the page with a
 draggable thumb. Each mark's **color** says what kind of content is there, read from the page and
@@ -36,9 +36,8 @@ article has text, pictures and tables only.
 
 The **preview** shows the label and one sentence (at most 20 words) on what the part says. It is
 generated on the first hover and kept in memory for the rest of the page, so hovering the same part
-again shows the same text at once (`CONFIG.cachePreviews`). If the part is in the current search
-results it says so, and on the Related tab it adds why it matched. The preview never receives the
-search text.
+again shows the same text at once (`CONFIG.cachePreviews`). The reason a part matched a search is
+shown in the search results, not in the preview. The preview never receives the search text.
 
 **Search** is one box. As soon as the participant types, a dropdown opens with two tabs:
 
@@ -56,8 +55,8 @@ search text.
   box clears the results and highlights straight away. Typing new text returns to Exact words.
 
 **Back** returns to where the participant was before their last jump — a click in the outline, on
-the rail, or on a search result (a run of ‹ › steps counts as one jump). **Forward** undoes Back. A
-**?** beside them says so. Plain scrolling never records a spot (the earlier dwell-based "Previous
+the rail, or on a search result (a run of ‹ › steps counts as one jump). **Forward** undoes Back. Each
+button explains itself in a tooltip on hover or keyboard focus, so there is no separate **?**. Plain scrolling never records a spot (the earlier dwell-based "Previous
 spot" was cut after 6 of 7 participants misread it).
 
 No global keyboard shortcut is bound anywhere in the app, so the browser's own find (Ctrl/Cmd+F) is

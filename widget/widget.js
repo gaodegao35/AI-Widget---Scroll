@@ -14,8 +14,9 @@
  *                highlights the matching sentence (or the title of a matching code block, table or
  *                picture), and says why each part matched.
  *      ‹ › step through the results of the tab that is showing.
- *   4. Back / Forward (no AI): Back returns to where you were before your last jump (outline, rail,
- *      or search result); Forward undoes Back. Plain scrolling never records a spot.
+ *   4. Back / Forward (no AI), under the page title at the top left: Back returns to where you were
+ *      before your last jump (outline, rail, or search result); Forward undoes Back. Plain
+ *      scrolling never records a spot. Each button explains itself in a hover tooltip.
  *
  * Constraints respected here:
  *   - No storage of any kind: no localStorage, sessionStorage, IndexedDB, or cookies.
@@ -158,8 +159,11 @@
     /** @param {HTMLElement} scroller scrolling content element (absolutely positioned in its parent)
      *  @param {Array} parts [{id, el, heading, text}] in document order
      *  @param {'conversation'|'document'} kind
-     *  @param {HTMLElement} headerHost the right side of the page's title bar: Back and search go here */
-    constructor(scroller, parts, kind, headerHost) {
+     *  @param {HTMLElement} headerHost the right side of the page's title bar: search goes here
+     *  @param {HTMLElement} [navHost] under the page title: Back / Forward go here (else they float
+     *         in the page's top-left corner) */
+    constructor(scroller, parts, kind, headerHost, navHost) {
+      this.navHost = navHost;
       this.scroller = scroller;
       this.wrap = scroller.parentElement;
       this.parts = parts;
@@ -188,6 +192,7 @@
       this.preview.addEventListener('mouseleave', () => { this.overPreview = false; this.unhover(); });
       document.body.append(this.preview);
       this.bindPage();
+      this.updateBack(false);
       this.render();
       this.loadLabels();
     }
@@ -195,28 +200,27 @@
     /* ---------- title bar: back/forward + search ---------- */
     buildHeader(host) {
       this.headerHost = host;
+
+      // Back / Forward sit under the page title. Each button explains itself in a tooltip on hover
+      // or focus, so no separate "?" is needed.
+      const tipped = (btn, tip) => el('span', { class: 'isw-tipwrap' }, [btn, tip]);
+      this.navFloat = el('div', { class: 'isw-navfloat' }, [
+        el('div', { class: 'isw-nav', role: 'group', 'aria-label': 'Back and forward on this page' }, [
+          tipped(this.backBtn = el('button', {
+            class: 'isw-navbtn', type: 'button', disabled: true, 'aria-describedby': 'isw-tip-back',
+            onclick: () => this.goBack()
+          }, [icon('chevL'), 'Back']), this.backTip = el('span', { class: 'isw-tip', id: 'isw-tip-back', role: 'tooltip' })),
+          tipped(this.nextBtn = el('button', {
+            class: 'isw-navbtn', type: 'button', disabled: true, 'aria-describedby': 'isw-tip-fwd',
+            onclick: () => this.goNext()
+          }, ['Forward', icon('chevR')]), this.nextTip = el('span', { class: 'isw-tip', id: 'isw-tip-fwd', role: 'tooltip' }))
+        ])
+      ]);
+      if (this.navHost) this.navHost.append(this.navFloat);
+      else { this.navFloat.classList.add('isw-navfloat-over'); this.wrap.append(this.navFloat); }
+
       this.tools = el('div', { class: 'isw-tools' }, [
         this.status = el('span', { class: 'isw-status', role: 'status', 'aria-live': 'polite' }),
-
-        el('div', { class: 'isw-navgroup' }, [
-          el('div', { class: 'isw-nav', role: 'group', 'aria-label': 'Back and forward on this page' }, [
-            this.backBtn = el('button', {
-              class: 'isw-navbtn', type: 'button', disabled: true,
-              title: 'Back to where you were before your last jump',
-              onclick: () => this.goBack()
-            }, [icon('chevL'), 'Back']),
-            this.nextBtn = el('button', {
-              class: 'isw-navbtn', type: 'button', disabled: true,
-              title: 'Forward: undo Back',
-              onclick: () => this.goNext()
-            }, ['Forward', icon('chevR')])
-          ]),
-          helpTip('What do Back and Forward do?', [
-            [el('b', { text: 'Back' }), ' returns you to where you were before your last jump — a click in the outline, on the scrollbar, or on a search result.'],
-            [el('b', { text: 'Forward' }), ' undoes Back.'],
-            ['Scrolling by itself never saves a spot.']
-          ])
-        ]),
 
         // One search box. Its dropdown has two tabs: Exact words (default, no AI) and ✦ Related (AI).
         el('div', { class: 'isw-search' }, [
@@ -429,7 +433,7 @@
       this.resizeObs.disconnect();
       this.scroller.style.right = '';
       this.scroller.classList.remove('isw-native-off');
-      [this.selPop, this.rail, this.outline, this.tools, this.preview].forEach(n => n.remove());
+      [this.selPop, this.rail, this.outline, this.tools, this.navFloat, this.preview].forEach(n => n.remove());
     }
 
     /* ---------- rendering ---------- */
@@ -624,13 +628,6 @@
         body.push(el('div', { class: 'isw-pv-error', text: "The AI didn't respond. Move away and hover again to retry." }));
       } else if (data.here) {
         body.push(el('p', { class: 'isw-pv-text', text: data.here }));
-      }
-      // Only a part in the current results says it matches; Related adds the reason from the search.
-      const m = this.matches.find(x => x.part === part);
-      if (m && this.query) {
-        body.push(el('p', { class: 'isw-pv-match' }, this.tab === 'exact'
-          ? [el('span', { class: 'isw-pv-match-q', text: `Contains “${this.query}”` })]
-          : [el('span', { class: 'isw-pv-match-q', text: `Related to “${this.query}”` }), m.why ? ' — ' + m.why : '']));
       }
 
       this.preview.textContent = '';
@@ -1004,9 +1001,12 @@
     updateBack(saved) {
       this.backBtn.disabled = this.history.length === 0;
       this.nextBtn.disabled = this.forward.length === 0;
-      this.backBtn.title = this.history.length
-        ? 'Back to where you were before your last jump'
-        : 'Back: nothing yet — jump somewhere with the outline, the scrollbar, or search first';
+      this.backTip.textContent = this.history.length
+        ? 'Go back to where you were before your last jump — a click in the outline, on the scrollbar, or on a search result. Scrolling doesn’t count.'
+        : 'Nothing to go back to yet. Back returns you to where you were before a jump — a click in the outline, on the scrollbar, or on a search result.';
+      this.nextTip.textContent = this.forward.length
+        ? 'Undo Back: return to where you were before you pressed it.'
+        : 'Forward undoes Back. Nothing to undo yet.';
       if (saved) {
         this.backBtn.classList.remove('isw-saved');
         void this.backBtn.offsetWidth;            // restart the animation

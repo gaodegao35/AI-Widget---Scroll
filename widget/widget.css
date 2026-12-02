@@ -1,6 +1,6 @@
 /* Intelligent Scrolling widget. Scoped to .isw* so it cannot affect the study content. */
 
-.isw-tools, .isw-rail, .isw-outline, .isw-preview, .isw-selpop, .isw-hint {
+.isw-tools, .isw-navfloat, .isw-rail, .isw-outline, .isw-preview, .isw-selpop, .isw-hint {
   --isw-ink: #1b1b20;
   --isw-dim: #6a6a75;
   --isw-line: #dededf;
@@ -12,8 +12,8 @@
   color: var(--isw-ink);
   box-sizing: border-box;
 }
-.isw-tools *, .isw-rail *, .isw-outline *, .isw-preview * { box-sizing: border-box; }
-.isw-tools button, .isw-rail button, .isw-outline button { font: inherit; color: inherit; cursor: pointer; }
+.isw-tools *, .isw-navfloat *, .isw-rail *, .isw-outline *, .isw-preview * { box-sizing: border-box; }
+.isw-tools button, .isw-navfloat button, .isw-rail button, .isw-outline button { font: inherit; color: inherit; cursor: pointer; }
 .isw-tools [hidden], .isw-rail [hidden], .isw-rail[hidden], .isw-outline[hidden], .isw-preview[hidden], .isw-selpop[hidden] { display: none !important; }
 .isw-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .isw-icon svg, .isw-step svg, .isw-clearx svg, .isw-toggle svg, .isw-close svg { display: block; }
@@ -32,19 +32,32 @@
 .isw-tools .isw-retry, .isw-retry { background: #fff; border: 1px solid var(--isw-line); border-radius: 7px; padding: 3px 9px; font-size: 11.5px; }
 .isw-tools .isw-retry:hover { border-color: var(--isw-acc); color: var(--isw-acc); }
 
-/* Back / Forward: one joined pair, so they read as a group */
-.isw-navgroup { display: inline-flex; align-items: center; gap: 5px; flex: none; }
-.isw-nav { display: inline-flex; border: 1px solid var(--isw-line); border-radius: 8px; background: #fff; overflow: hidden; }
-.isw-tools .isw-navbtn {
+/* Back / Forward: a joined pair under the page title (or, with no slot for it, floating top left) */
+.isw-navfloat { position: relative; z-index: 30; }
+.isw-navfloat.isw-navfloat-over { position: absolute; top: 10px; left: 14px; z-index: 15; }
+.isw-nav { display: inline-flex; border: 1px solid var(--isw-line); border-radius: 9px; background: #fff; }
+.isw-navfloat-over .isw-nav { box-shadow: 0 2px 8px rgba(20,20,40,.08); }
+.isw-tipwrap { position: relative; display: inline-flex; }
+.isw-tipwrap + .isw-tipwrap { border-left: 1px solid var(--isw-line); }
+.isw-navfloat .isw-navbtn {
   display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
-  background: #fff; border: 0; padding: 6px 11px 6px 8px; font-weight: 600; font-size: 12.5px;
+  background: #fff; border: 0; padding: 6px 12px 6px 8px; font-weight: 600; font-size: 12.5px; border-radius: 8px 0 0 8px;
 }
-.isw-tools .isw-navbtn + .isw-navbtn { border-left: 1px solid var(--isw-line); padding: 6px 8px 6px 11px; }
-.isw-tools .isw-navbtn:hover:not(:disabled) { background: #f3f2fd; color: var(--isw-acc); }
-.isw-tools .isw-navbtn:disabled { color: #a9a9b3; cursor: default; }
-.isw-tools .isw-navbtn:focus-visible { outline: 2px solid var(--isw-acc); outline-offset: -2px; }
-.isw-tools .isw-navbtn.isw-saved { animation: isw-saved .7s ease-out; }
+.isw-tipwrap + .isw-tipwrap .isw-navbtn { padding: 6px 8px 6px 12px; border-radius: 0 8px 8px 0; }
+.isw-navfloat .isw-navbtn:hover:not(:disabled) { background: #f3f2fd; color: var(--isw-acc); }
+/* a disabled button ignores the pointer, so its wrapper still gets :hover and shows the tooltip */
+.isw-navfloat .isw-navbtn:disabled { color: #a9a9b3; cursor: default; pointer-events: none; }
+.isw-navfloat .isw-navbtn:focus-visible { outline: 2px solid var(--isw-acc); outline-offset: -2px; }
+.isw-navfloat .isw-navbtn.isw-saved { animation: isw-saved .7s ease-out; }
 @keyframes isw-saved { 0% { background: #e2defc; } 100% { background: #fff; } }
+.isw-tip {
+  position: absolute; z-index: 80; top: calc(100% + 8px); left: 0; width: 250px;
+  background: #1c1c22; color: #ececf1; border-radius: 8px; padding: 8px 11px; font-size: 12.5px; line-height: 1.45;
+  box-shadow: 0 10px 26px rgba(0,0,0,.25); pointer-events: none;
+  opacity: 0; visibility: hidden; transition: opacity .12s ease .25s, visibility 0s linear .37s;
+}
+.isw-tip::before { content: ''; position: absolute; top: -5px; left: 18px; width: 10px; height: 10px; background: #1c1c22; transform: rotate(45deg); }
+.isw-tipwrap:hover .isw-tip, .isw-tipwrap:focus-within .isw-tip { opacity: 1; visibility: visible; transition-delay: .25s, 0s; }
 
 /* "?" help: a short explanation on hover or keyboard focus */
 .isw-help { position: relative; display: inline-flex; flex: none; }
@@ -262,8 +275,6 @@ mark.isw-mark-smart.isw-mark-flash { animation-name: isw-mark-flash-smart; }
 .isw-pv-text { margin: 0; }
 .isw-pv-loading { color: #c4c4ce; display: flex; align-items: center; font-size: 12.5px; }
 .isw-pv-error { color: #ffb3b3; }
-.isw-pv-match { margin: 8px 0 0; padding: 6px 8px; border-radius: 6px; font-size: 12.5px; background: rgba(150,140,255,.22); }
-.isw-pv-match-q { font-weight: 700; }
 
 /* ---------- jump highlight on the content ---------- */
 .isw-flash { animation: isw-flash 2.4s ease-out; border-radius: 8px; }
