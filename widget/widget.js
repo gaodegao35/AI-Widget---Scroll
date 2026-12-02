@@ -587,6 +587,7 @@
         this.outlineSub.textContent = "AI labels didn't load";
       }
       this.render();
+      if (this.query && !this.resultsPanel.hidden) this.renderPanel();   // results show the new labels
       if (ok) this.showHint();
     }
 
