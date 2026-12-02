@@ -1,6 +1,6 @@
 /* Intelligent Scrolling widget. Scoped to .isw* so it cannot affect the study content. */
 
-.isw-tools, .isw-navfloat, .isw-rail, .isw-outline, .isw-preview, .isw-selpop, .isw-hint {
+.isw-tools, .isw-navfloat, .isw-rail, .isw-outline, .isw-preview, .isw-hint {
   --isw-ink: #1b1b20;
   --isw-dim: #6a6a75;
   --isw-line: #dededf;
@@ -14,7 +14,7 @@
 }
 .isw-tools *, .isw-navfloat *, .isw-rail *, .isw-outline *, .isw-preview * { box-sizing: border-box; }
 .isw-tools button, .isw-navfloat button, .isw-rail button, .isw-outline button { font: inherit; color: inherit; cursor: pointer; }
-.isw-tools [hidden], .isw-rail [hidden], .isw-rail[hidden], .isw-outline[hidden], .isw-preview[hidden], .isw-selpop[hidden] { display: none !important; }
+.isw-tools [hidden], .isw-rail [hidden], .isw-rail[hidden], .isw-outline[hidden], .isw-preview[hidden] { display: none !important; }
 .isw-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .isw-icon svg, .isw-step svg, .isw-clearx svg, .isw-toggle svg, .isw-close svg { display: block; }
 
@@ -246,18 +246,6 @@ mark.isw-mark-smart.isw-mark-flash { animation-name: isw-mark-flash-smart; }
 .isw-outline .isw-item.isw-hit { border-left-color: var(--isw-ink); background: #fff; box-shadow: inset 0 0 0 1.5px var(--isw-ink); }
 .isw-outline .isw-item.isw-hit .isw-item-label { font-weight: 700; }
 .isw-item-wait .isw-item-label { color: #a2a2ad; font-style: italic; }
-
-/* selection offers the phrase to the search box */
-.isw-selpop {
-  position: fixed; z-index: 70; background: #1c1c22; border-radius: 8px; padding: 3px;
-  box-shadow: 0 6px 20px rgba(0,0,0,.26);
-}
-.isw-selbtn {
-  display: inline-flex; align-items: center; gap: 4px;
-  background: none; border: 0; color: #f2f2f5; padding: 6px 11px; border-radius: 6px;
-  font: 12.5px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; white-space: nowrap; cursor: pointer;
-}
-.isw-selbtn:hover { background: rgba(255,255,255,.14); }
 
 /* ---------- hover preview: can be hovered and read ---------- */
 .isw-preview {

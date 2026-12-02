@@ -395,12 +395,7 @@
 
     /* ---------- page listeners ---------- */
     bindPage() {
-      this.selPop = el('div', { class: 'isw-selpop', hidden: true });
-      document.body.append(this.selPop);
-      this.onSelect = () => this.onSelection();
-      this.scroller.addEventListener('mouseup', this.onSelect);
       this.onDocDown = (e) => {
-        if (!e.target.closest('.isw-selpop')) this.selPop.hidden = true;
         if (!e.target.closest('.isw-search')) this.resultsPanel.hidden = true;
         if (this.hint && !e.target.closest('.isw-hint')) this.hideHint();
       };
@@ -412,36 +407,11 @@
       this.resizeObs.observe(this.scroller);
     }
 
-    // Selecting a phrase offers it to the search box — the same feature, reached by pointing.
-    onSelection() {
-      setTimeout(() => {
-        const sel = window.getSelection();
-        const text = sel && sel.toString().trim();
-        if (!text || text.length < 3 || text.length > 160 || !sel.rangeCount) { this.selPop.hidden = true; return; }
-        const r = sel.getRangeAt(0).getBoundingClientRect();
-        this.selPop.textContent = '';
-        this.selPop.append(el('button', {
-          class: 'isw-selbtn', type: 'button',
-          onclick: () => { this.selPop.hidden = true; sel.removeAllRanges(); this.searchFor(text); }
-        }, [icon('search'), ' Search for this']));
-        this.selPop.hidden = false;
-        this.selPop.style.left = clamp(r.left + r.width / 2 - this.selPop.offsetWidth / 2, 8, window.innerWidth - this.selPop.offsetWidth - 8) + 'px';
-        this.selPop.style.top = Math.max(8, r.top - this.selPop.offsetHeight - 8) + 'px';
-      }, 10);
-    }
-
-    searchFor(text) {
-      this.input.value = text;
-      this.clearBtn.hidden = false;
-      this.newQuery(text);
-    }
-
     destroy() {
       clearTimeout(this.hoverTimer); clearTimeout(this.hideTimer); clearTimeout(this.typeTimer);
       clearInterval(this.anim);
       this.hideHint();
       this.clearMarks();
-      this.scroller.removeEventListener('mouseup', this.onSelect);
       this.scroller.removeEventListener('scroll', this.onScroll);
       document.removeEventListener('mousedown', this.onDocDown);
       window.removeEventListener('mousemove', this.dragMove);
@@ -449,7 +419,7 @@
       this.resizeObs.disconnect();
       this.scroller.style.right = '';
       this.scroller.classList.remove('isw-native-off');
-      [this.selPop, this.rail, this.outline, this.tools, this.navFloat, this.preview].forEach(n => n.remove());
+      [this.rail, this.outline, this.tools, this.navFloat, this.preview].forEach(n => n.remove());
     }
 
     /* ---------- rendering ---------- */
