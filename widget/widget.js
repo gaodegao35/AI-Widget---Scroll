@@ -755,7 +755,7 @@
           seen.add(part.id);
           list.push({ part, raw: r });
         });
-        list.sort((a, b) => this.parts.indexOf(a.part) - this.parts.indexOf(b.part));
+        // kept in the AI's order: the best match first
         this.related = { query: q, list };
       } catch {
         if (seq !== this.searchSeq) return;
@@ -814,7 +814,8 @@
       if (!shown && kind === 'picture') shown = 'Picture: ' + ((part.el.querySelector('figcaption') || {}).textContent || '');
       if (!shown && kind === 'table') shown = 'Table: ' + [...part.el.querySelectorAll('thead th')].map(t => t.textContent).filter(Boolean).join(' · ');
       if (!shown) shown = quote;
-      return { part, marks, blockEl, why, quote: shown };
+      const focus = shown === quote ? String(r.focus || '').trim() : '';
+      return { part, marks, blockEl, why, quote: shown, focus };
     }
 
     renderPanel() {
@@ -883,14 +884,14 @@
         ]));
         return;
       }
-      body.append(el('div', { class: 'isw-results-sub', text: 'Found by AI, including other words with the same meaning · in page order' }));
+      body.append(el('div', { class: 'isw-results-sub', text: 'Found by AI, including other words with the same meaning · best match first' }));
       this.matches.forEach((m, i) => {
         const btn = el('button', { class: 'isw-result', type: 'button', onclick: () => { this.showPanel(false); this.goTo(i); } }, [
           el('span', { class: 'isw-result-top' }, [
             el('span', { class: 'isw-dot', style: `background:${KINDS[m.part.type].color}`, title: KINDS[m.part.type].label }),
             el('span', { class: 'isw-result-label', text: this.labelOf(m.part) })
           ]),
-          m.quote ? el('span', { class: 'isw-result-quote' }, this.boldTerms(m.quote)) : null,
+          m.quote ? el('span', { class: 'isw-result-quote' }, this.boldFocus(m.quote, m.focus)) : null,
           m.why ? el('span', { class: 'isw-result-why' }, [el('span', { class: 'isw-result-why-k', text: 'Why it matched: ' }), m.why]) : null
         ]);
         this.resultEls[i] = btn;
@@ -900,17 +901,13 @@
 
     labelOf(part) { return part.label || part.heading || `Part ${this.parts.indexOf(part) + 1}`; }
 
-    // The searched words, in bold, inside a quote shown in the results.
-    boldTerms(text) {
+    // The quote, with the words the AI says carry the match in bold. Words that merely repeat the
+    // search text are not bolded, because a shared word can mean something else in the quote.
+    boldFocus(text, focus) {
       if (/^(Code|Picture|Table): /.test(text)) return [text];
-      const STOP = new Set(['the', 'and', 'for', 'that', 'this', 'with', 'what', 'how', 'was', 'were', 'are', 'from', 'about', 'did', 'does', 'you', 'they']);
-      const keep = (this.query.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []).filter(t => !STOP.has(t));
-      if (!keep.length) return ['“' + text + '”'];
-      const re = new RegExp('(' + keep.map(esc).join('|') + ')', 'giu');
-      const out = ['“'];
-      text.split(re).forEach((s, i) => { if (s) out.push(i % 2 ? el('b', { text: s }) : s); });
-      out.push('”');
-      return out;
+      const at = focus && focus.length < text.length + 1 ? text.toLowerCase().indexOf(focus.toLowerCase()) : -1;
+      if (at < 0) return ['“' + text + '”'];
+      return ['“' + text.slice(0, at), el('b', { text: text.slice(at, at + focus.length) }), text.slice(at + focus.length) + '”'];
     }
 
     showPanel(open) {
@@ -933,13 +930,16 @@
         : `${this.cur + 1} of ${n} ${what}`;
     }
 
-    // ‹ › and Enter: step to the previous or next result. From no current result, start from
-    // wherever the reader is on the page, as a browser's find does.
+    // ‹ › and Enter: step to the previous or next result. Related results go best match first.
+    // Exact matches, from no current one, start from wherever the reader is on the page, as a
+    // browser's find does.
     step(dir) {
       const n = this.matches.length;
       if (!n) return;
       let i;
-      if (this.cur < 0) {
+      if (this.cur < 0 && this.tab === 'related') {
+        i = dir > 0 ? 0 : n - 1;
+      } else if (this.cur < 0) {
         const top = this.scroller.scrollTop + 8;
         const ys = this.matches.map(m => this.offsetOf(this.targetOf(m)));
         if (dir > 0) { i = ys.findIndex(y => y >= top); if (i < 0) i = 0; }

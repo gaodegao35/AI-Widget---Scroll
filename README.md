@@ -45,12 +45,13 @@ shown in the search results, not in the preview. The preview never receives the 
   that contains the word or phrase, with the first occurrence in context, and highlights every
   occurrence on the page (yellow; the current one orange). It is meant for words and short phrases;
   when a long sentence has no exact match it offers **Find related passages with AI**.
-- **✦ Related** asks the AI when the tab is opened. Each result shows the part's label, the
-  matching sentence, and a smaller "Why it matched" line. On the page the matching sentence is
+- **✦ Related** asks the AI when the tab is opened. Results are listed best match first. Each
+  shows the part's label, the matching sentence with the words that carry the match in bold, and a
+  smaller "Why it matched" line. On the page the matching sentence is
   highlighted in purple; when the match is a picture, code block or table, that block is ringed and
   its title (caption or code-file name) is highlighted. Parts the AI does not consider a match are
   never listed. Switching tabs swaps the highlights without asking the AI again.
-- **‹ ›** (or Enter / Shift+Enter in the box) hop between the results of the tab that is showing,
+- **‹ ›** (or Enter / Shift+Enter in the box) hop between the results of the tab that is showing (Exact words in page order, Related best first),
   and every jump highlights where you land. **✕** or **Esc** clears the search, and emptying the
   box clears the results and highlights straight away. Typing new text returns to Exact words.
 

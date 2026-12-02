@@ -60,11 +60,14 @@ Find the parts that contain what the reader means. Paraphrases and related ideas
 For each matching part give:
 - "id": the part's id.
 - "quote": the sentence or phrase in that part that best shows the match, copied EXACTLY, word for word, from the part's text, 4 to 25 words. Never copy from a bracketed [Picture: ...], [Code block ...] or [Table ...] description. Use "" if the match is only in the picture, code or table.
+- "focus": the 1 to 6 consecutive words inside "quote", copied exactly, that carry the match — the words that mean what the reader is looking for. Do not pick a word only because the reader also typed it when it means something else there. Use "" if "quote" is "".
 - "block": "picture", "code" or "table" if the match is mainly that part's picture, code block or table; otherwise null.
 - "why": under 12 words, plain language, saying why this part matches.
 
-Return ONLY a JSON array, best first, at most 6 entries:
-[{"id": "...", "quote": "...", "block": null, "why": "..."}]
+Order the array by how well each part answers what the reader means, the best match first — not by position on the page. At most 6 entries:
+[{"id": "...", "quote": "...", "focus": "...", "block": null, "why": "..."}]
+
+Return ONLY the JSON array.
 
 If nothing matches, return [].
 
