@@ -41,7 +41,7 @@
     railWidth: 40,         // keep in step with .scrollwrap .page-scroll { right } in study.css
     tipShows: 3,           // the Back / Forward tooltips appear on this many hovers, then stop
     dwellMs: 3000,         // staying this long in one place makes it a spot Back can return to…
-    leaveFraction: 0.5     // …once you scroll more than this share of the screen away from it
+    leaveFraction: 1       // …once you scroll more than this many screens away from it
   };
 
   // Content kind is read from the page itself, never from the AI, so its color cannot be wrong.

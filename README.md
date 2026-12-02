@@ -57,7 +57,7 @@ shown in the search results, not in the preview. The preview never receives the 
 
 **Back** returns to the previous spot. A spot is saved in two ways: every jump (a click in the
 outline, on the rail, or on a search result; a run of ‹ › steps counts as one jump), and every place
-the participant stays for 3 seconds (`CONFIG.dwellMs`) and then scrolls more than half a screen away
+the participant stays for 3 seconds (`CONFIG.dwellMs`) and then scrolls more than a screen away
 from. A quick scroll-through saves nothing. **Forward** undoes Back. Each button explains itself in
 a tooltip on its first three hovers on each page, then the tooltip stops appearing.
 
