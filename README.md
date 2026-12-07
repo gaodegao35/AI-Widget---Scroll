@@ -1,4 +1,27 @@
-# Intelligent Scrolling — study app
+# Intelligent Scrolling
+
+What if the scrollbar knew what was on the page? Intelligent Scrolling replaces the scrollbar on long documents and long AI chats with a map of the content: AI-written labels for each part, a preview on hover, search by meaning as well as by exact words, and Back/Forward to return to where you were.
+
+**Try it:** https://scroll-delta-beige.vercel.app (laptop or desktop)
+
+![A long article with the color-coded rail on the right in place of the scrollbar, a search box at the top, and Back/Forward at the top left](docs/screenshots/article-view.png)
+
+## How to use it
+
+1. Read the short introduction and continue to the first page, a long AI chat.
+2. **Look at the rail on the right.** Each mark is one part of the page; its color says what is there (text, picture, code or table). Drag the thumb, or click a mark to jump.
+3. **Hover a mark** to preview what that part says in one sentence.
+4. **Open the outline** with the ‹ arrow at the top of the rail to see every part's label.
+5. **Search** in the box at the top: *Exact words* finds the words you typed; *✦ Related* asks the AI for passages that mean the same thing.
+6. **Use Back and Forward** (top left) to return to a spot you left.
+
+## About the project
+
+An independent study in the CMU Human-Computer Interaction Institute (AI Widgets, Fall 2026), run as an IRB-approved study (STUDY2026-00000426). Gaode Gao is the researcher and designer and built the app; Brad Myers and Dan Saffer advise. Vanilla JavaScript with one serverless function that calls Claude; no framework and no database.
+
+---
+
+## Study app reference
 
 The website for the IRB-approved study *Including Artificial Intelligence in a UI Widget: Intelligent
 Scrolling* (CMU STUDY2026-00000426). Built to `Intelligent_Scrolling_Study_App_Spec.md`.
