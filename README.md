@@ -1,125 +1,133 @@
-# Intelligent Scrolling
+# Intelligent Scrolling — study app
 
-What if the scrollbar knew what was on the page? Intelligent Scrolling replaces the scrollbar on long documents and long AI chats with a map of the content: AI-written labels for each part, a preview on hover, search by meaning as well as by exact words, and Back/Forward to return to where you were.
+The website for the IRB-approved study *Including Artificial Intelligence in a UI Widget: Intelligent
+Scrolling* (CMU STUDY2026-00000426). Built to `Intelligent_Scrolling_Study_App_Spec.md`.
 
-- **Try it:** https://scroll-delta-beige.vercel.app (laptop or desktop)
-- **Demo video (3 min):** https://youtu.be/CWzvOX678_I
-- **Write-up of the user study:** [The Idea Landed, the Controls Didn't: Testing Intelligent Scrolling](https://medium.com/@gaodegao35/66651d66b93b)
+Static pages plus one serverless function. No build step, no framework, no database.
 
-![A long article with the color-coded rail on the right in place of the scrollbar, a search box at the top, and Back/Forward at the top left](docs/screenshots/article-view.png)
+---
 
-## How to use it
+## The two conditions
 
-1. Read the short introduction and continue to the first page, a long AI chat.
-2. **Look at the rail on the right.** Each mark is one part of the page; its color says what is there (text, picture, code or table). Drag the thumb, or click a mark to jump.
-3. **Hover a mark** to preview what that part says in one sentence.
-4. **Open the outline** with the ‹ arrow at the top of the rail to see every part's label.
-5. **Search** in the box at the top: *Exact words* finds the words you typed; *✦ Related* asks the AI for passages that mean the same thing.
-6. **Use Back and Forward** (top left) to return to a spot you left.
+**Intelligent Scrolling (IS)** — exactly the four features the protocol allows, and no others:
 
-## Run it locally
+| Feature | AI? | When it calls Claude |
+|---|---|---|
+| Colored labeled markers beside the scrollbar | yes | once, when a page loads (`labels`) |
+| Hover preview of a part | yes | each time the participant hovers a marker (`preview`) |
+| Search box, keywords or a sentence | yes | when the participant submits (`search`) |
+| Back button to the previous scroll position | no | never |
 
-You need **Node.js 18 or newer** and an **Anthropic API key**. There is nothing to install: no `npm install`, no build step.
+Marker colour says what **kind** of content sits at that position. It is read from the content
+itself, never generated, so it cannot be wrong; Claude writes only the label text beside it.
 
-```bash
-git clone https://github.com/gaodegao35/AI-Widget---Scroll.git
-cd AI-Widget---Scroll
-ANTHROPIC_API_KEY=sk-ant-your-key node dev-server.js
-```
+| Colour | Content | Badge |
+|---|---|---|
+| blue | prose | — |
+| magenta | a picture or figure | `IMG` |
+| green | a code or data block | `CODE` |
+| amber | a table | `TABLE` |
+| dark amber, ringed | a search hit (overrides the colour above) | — |
 
-On Windows PowerShell, set the key first: `$env:ANTHROPIC_API_KEY="sk-ant-your-key"; node dev-server.js`
+**Conventional Scrolling (CS)** — the same pages and styling with the rail removed, the ordinary
+scrollbar, and zero calls to the API. No keyboard shortcut is bound anywhere in the app, so the
+browser's own find (Ctrl/Cmd+F) is never intercepted in either condition.
 
-Then open **http://localhost:3000**. To skip the introduction, go straight to a page:
+## Running a session
 
-| URL | Opens |
+Open the site. The researcher setup screen asks for the phase and session number, shows the computed
+order, and starts the session. Or send a ready-made link: `?phase=2&s=7` (no personal information in
+the URL). Everything after that is in one page — no pop-ups, no new tabs, no dialogs.
+
+- **Phase 1** · checklist → introduction → first content page (4 tasks) → second content page
+  (4 tasks) → 8 feedback questions → end. Odd session numbers start on the conversation, even on the
+  document. Both pages use Set A with the AI tool on.
+- **Phase 2** · checklist → introduction → [practice → conversation (4 timed tasks) → document
+  (4 timed tasks) → SUS] → break → [the same for the other condition] → 5 interview questions → end.
+  Order = ((session − 1) mod 4) + 1, per the table in the spec.
+
+Timed tasks: the content is covered until **Start**; the timer counts up in mm:ss and is visible on
+screen for the recording; **Found it / Done** pauses it and offers **Continue** (if the researcher
+says it is not right) and **Next task**; at 2:00 it stops and shows "Time's up, let's move on."
+Task 1 returns the page to the top; Tasks 2–4 do not, so Task 4 starts wherever Task 3 ended.
+Times are shown and then discarded — nothing is kept.
+
+## What is never stored or sent
+
+No database, no `localStorage`, `sessionStorage`, `IndexedDB`, or cookies; no analytics, no session
+replay, no error reporter. Everything lives in one in-memory object, so a refresh clears it, and the
+end screen has a **Clear my answers** button as well.
+
+The only request the browser makes is `POST /api/claude`, and the function whitelists the payload
+before building a prompt: the fictional study content and the participant's typed search text, and
+nothing else. A session code, a timestamp, or anything else a client sent would be dropped on the
+server before the model saw it. `ANTHROPIC_API_KEY` is read from the environment and never reaches
+the browser. The model is `claude-opus-5`, as named in the protocol and consent forms.
+
+## Deploying
+
+Vercel: import the repo, set **`ANTHROPIC_API_KEY`** in Project Settings → Environment Variables for
+Production, deploy. Deployment Protection should be **off** for the production URL, or participants
+hit a Vercel login wall. The pages are served with `X-Robots-Tag: noindex, nofollow`.
+
+Locally, `vercel dev` gives the same thing including the function.
+
+## Content
+
+| File | Holds |
 |---|---|
-| `http://localhost:3000/` | the introduction, then both pages in order |
-| `http://localhost:3000/?page=chat` | page 1, the AI chat |
-| `http://localhost:3000/?page=doc` | page 2, the article |
+| `study/content-a.js` | Set A: a 30-message conversation and a 13-section document |
+| `study/content-b.js` | Set B: matched in length and structure (30 messages, 13 sections) |
+| `study/content-practice.js` | the short practice conversation, unrelated to A and B |
+| `study/tasks.js` | the task sheet, all protocol wording, SUS, feedback and interview questions |
 
-Use another port with `PORT=4000 node dev-server.js`.
+All of it is fictional and researcher-written. The simulated chatbot page carries no product name or
+branding; the two speakers are labelled "You" and "Assistant".
 
-**Without a key** the pages still load. The rail colors, Exact words search, and Back/Forward work, because they don't use AI. The outline shows "The AI didn't respond" with a **Try again** button, and Related search and previews return nothing.
+## Decisions for the PI
 
-`dev-server.js` serves the static files and runs `api/claude.js` at `POST /api/claude`, the same way Vercel does in production. If you use the Vercel CLI, `vercel dev` works too.
+1. **Task sheet.** `study/tasks.js` carries *draft* targets and questions, placed so Target 1 falls in
+   the middle third of each page and Target 2 in the last third. Each entry has a `target1Locator` /
+   `target2Locator` phrase for checking placement, and an `answer` field for Task 3 that is never
+   rendered to the participant. Please confirm or replace all four rows before the first session.
+2. **Preview caching.** `widget/widget.js` → `CONFIG.cachePreviews` is **false**, so a preview is
+   generated on every hover, exactly as the protocol describes. Setting it to true reuses a preview
+   within a page. It would not change what is sent to the AI, but it differs from the protocol
+   wording, so it is off until you decide.
+3. **Phase 1 content.** Phase 1 currently reuses Set A, which the spec permits. Say if you want
+   separate Phase 1 pages.
+4. **A fifth feature.** The reference buttons inside an assistant's closing summary — phrases that
+   jump to the exchange they refer to — are arguably a feature beyond the four the protocol lists.
+   Select-to-search is defensible as an input route into the existing search box, but the jump
+   buttons are not. Either remove them before sessions or file a modification. They are confined to
+   `renderWithRefs` / `wireRefs` in `study/app.js` and the authored `refs` arrays in the content.
+5. **Failed-label fallback.** If the `labels` call fails, a marker falls back to its own section
+   heading (documents) or "Part N" (conversations), and a **Try again** button appears. This is not
+   AI output and adds no information that is not already on the page; it exists so one failed request
+   does not make the rail useless for the rest of a task. Flagging it in case you would rather the
+   markers stay blank.
 
-## Deploy
+## Acceptance checklist
 
-On Vercel: import the repo, add **`ANTHROPIC_API_KEY`** under Project Settings → Environment Variables, and deploy. Turn **Deployment Protection off** for the production URL, or visitors hit a Vercel login page. Pages are served with `X-Robots-Tag: noindex, nofollow`.
+- [x] No database, storage APIs, cookies for input, or analytics anywhere in the code
+- [x] Refreshing any page clears all typed text and selections
+- [x] Anthropic calls only from the server, only in the IS condition, carrying only content and search text
+- [x] CS condition makes zero AI calls and leaves Ctrl/Cmd+F working
+- [x] The setup screen gives the correct order for session numbers 1–8
+- [x] Phase 2 timer is visible, stops at 2:00, and Task 4 does not reset scroll
+- [x] All task, question, and SUS wording matches Sections 6–9 of the spec exactly
+- [ ] Checked in current Chrome, Edge, Firefox, and Safari on a laptop *(verified in Chrome so far)*
 
-## How it works
-
-Static pages in vanilla JavaScript, plus one serverless function that calls Claude. No framework and no database.
+## Layout
 
 ```
-index.html              the app shell
-study/app.js            flow: introduction, the two pages, end screen
-study/pages.js          all on-screen wording
-study/content-chat.js   page 1: a 60-message (30-exchange) chat about redesigning a Tesla Model 3 dashboard
-study/content-doc.js    page 2: a 28-section article about a city fighting extreme heat
-study/study.css         page styling
-widget/widget.js        the scrolling widget (all four features)
-widget/widget.css       widget styling, all scoped under .isw-*
-api/claude.js           server-side Claude proxy; the only place the API key is read
-dev-server.js           local server for running without Vercel
+index.html              the whole app shell
+study/app.js            flow: screens, task panel, timer, order computation
+study/study.css         shell styling
+study/content-*.js      fictional content
+study/tasks.js          task sheet and protocol wording
+widget/widget.js        the four features
+widget/widget.css       widget styling
+api/claude.js           server-side Claude proxy; the only place the key is read
 vercel.json             clean URLs, noindex
 ```
-
-The design rule is **AI only where meaning matters**. Anything you navigate with works without AI, so a slow or wrong answer never breaks the basics.
-
-| Feature | Uses AI? | When it calls Claude |
-|---|---|---|
-| **Rail and outline**: a proportional map of the page, colored by content type, with an outline of AI-written labels | labels only | once, when a page loads |
-| **Hover preview**: the label and one sentence on what that part says | yes | the first hover on a part; later hovers reuse it |
-| **Search**: one box with two tabs, *Exact words* and *✦ Related* | Related only | when the Related tab opens |
-| **Back / Forward** | no | never |
-
-The model is `claude-opus-5`.
-
-### The rail and outline
-
-The rail replaces the native scrollbar, which is hidden. Each mark's color comes from the page itself, never from the AI:
-
-| Color | Content | On which page |
-|---|---|---|
-| soft blue | text | both |
-| magenta | a picture or chart | both |
-| green | code | the chat only |
-| amber | a table | both |
-
-The ‹ arrow at the top of the rail opens the outline, and › closes it. The outline shows each part's label with a colored dot, and a legend of only the kinds on that page. A one-time hint points at the arrow when the labels are ready. Before each part is sent to the AI, any picture, code block or table in it is described in one line (its caption, language, or column names), so a label can name the artifact and not just the prose around it.
-
-### Hover preview
-
-The preview shows the part's label and one sentence of at most 20 words. It is generated on the first hover and kept in memory for the rest of the page, so the same part shows the same text instantly (`CONFIG.cachePreviews` in `widget/widget.js`). The preview stays open while the cursor moves onto it.
-
-### Search
-
-As soon as you type, a dropdown opens with two tabs:
-
-- **Exact words** (the default) runs in the browser as you type, with no AI. It lists each part that contains the words, with the first occurrence in context, and highlights every occurrence on the page (yellow, the current one orange) and on the rail. When a long sentence has no exact match, it offers to find related passages with AI.
-- **✦ Related** asks the AI when the tab opens. Results are ranked best match first. Each shows the part's label, the matching sentence with the key words in bold, and a short "Why it matched" line. On the page, the matching sentence is highlighted in purple. When the match is a picture, code block or table, the block is ringed and its title highlighted.
-
-**‹ ›**, or Enter and Shift+Enter in the box, step through the results. Every jump highlights where you land. **✕** or **Esc** clears the search, and emptying the box clears the results.
-
-### Back and Forward
-
-**Back** returns to your previous spot. A spot is saved in two ways: every jump (from the outline, the rail, or a search result), and every place you stay for 3 seconds and then scroll more than a screen away from. A quick scroll-through saves nothing. **Forward** undoes Back. Each button explains itself in a tooltip for its first three hovers, then stops. Both timings are in `CONFIG` in `widget/widget.js` (`dwellMs`, `leaveFraction`).
-
-No keyboard shortcut is bound anywhere, so the browser's own find (Ctrl/Cmd+F) always works. Enter, Shift+Enter and Esc are handled only inside the focused search box.
-
-## Privacy
-
-Nothing is stored. There is no database, no `localStorage`, `sessionStorage`, `IndexedDB` or cookies, and no analytics. Everything lives in one in-memory object, so refreshing the page clears it.
-
-The browser makes one kind of request, `POST /api/claude`. The function accepts only the page content and the search text, and drops any other field before building a prompt. `ANTHROPIC_API_KEY` is read on the server and never reaches the browser.
-
-## The user study
-
-This prototype was the instrument for an IRB-approved study, *Including Artificial Intelligence in a UI Widget: Intelligent Scrolling* (CMU STUDY2026-00000426). Twenty people took part in moderated think-aloud sessions on both pages, then talked about how they find things on long pages today. The researcher read each task aloud, so the site shows no tasks, timers or questionnaires.
-
-The two pages test two kinds of finding. The chat stands in for a conversation people roughly remember, so it tests getting back to things. The article is new to everyone, so it tests finding your way in. The same widget runs on both. All content is fictional and written for the study, and the chat carries no product name; its speakers are "You" and "Assistant". The findings, and the changes they led to, are in the [Medium post](https://medium.com/@gaodegao35/66651d66b93b).
-
-## About the project
-
-An independent study in the CMU Human-Computer Interaction Institute (AI Widgets, Fall 2026). Gaode Gao is the researcher and designer and built the app; Brad Myers and Dan Saffer advise.
